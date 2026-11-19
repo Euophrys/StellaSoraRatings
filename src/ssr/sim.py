@@ -168,6 +168,24 @@ class _Mod:
     constant: float = 1.0      # multiplier for always-on / uptime-based mods
 
 
+@dataclass(frozen=True)
+class _Hold:
+    """A team-file `hold` rule (specs/README.md, Team file extras)."""
+    until: tuple          # normalized `|` alternatives
+    max_wait: float | str  # seconds, or "cd": the held action's own cooldown
+    only_if: str
+    never: bool
+
+    @staticmethod
+    def parse(h: dict) -> "_Hold":
+        owner = int(h["member"])
+        until = str(h["until"])
+        mw = h.get("max_wait", math.inf)
+        return _Hold(until=() if until == "never" else tuple(_norm_event(until, owner).split("|")),
+                     max_wait="cd" if mw == "cd" else float(mw),
+                     only_if=_norm_event(h["only_if"], owner) if h.get("only_if") else "", never=until == "never")
+
+
 @dataclass
 class _Member:
     idx: int
@@ -555,11 +573,8 @@ class _Fight:
         self.first_cast: dict = {}
         self.alive: dict = defaultdict(list)   # (member, pool) -> [{"uid", "expire", "k", "ready"}] out, oldest first
         self.minion_uid = 0
-        self.holds = {(int(h["member"]), h["action"]): (_norm_event(h["until"], int(h["member"])),
-                                                         float(h.get("max_wait", math.inf)),
-                                                         _norm_event(h["only_if"], int(h["member"]))
-                                                         if h.get("only_if") else "") for h in team.hold}
-        self.hold_since: dict = {}
+        self.holds = {(int(h["member"]), h["action"]): _Hold.parse(h) for h in team.hold}
+        self.hold_since: dict = {}   # (member, action) -> (time the hold started, its max_wait in seconds)
 
         # resilience bar
         en = team.enemy
@@ -1090,22 +1105,63 @@ class _Fight:
 
     def held(self, m: _Member, name: str, t: float) -> bool:
         """Team-file rotation timing: a ready action waits until `until` holds (at most `max_wait` s). With `only_if`,
-        it only starts waiting if that holds when the action becomes ready (e.g. "wait if Cosette's skill shows <= 3 s")."""
+        it only starts waiting if that holds when the action becomes ready (e.g. "wait if Cosette's skill shows <= 3 s").
+        `max_wait: cd` is the action's own cooldown; a wait the fight can predict (a `cast_within` / `cast_between` on
+        another member's action) that is longer than `max_wait` doesn't start: the action is cast now."""
         rule = self.holds.get((m.idx, name))
         if not rule:
             return False
-        until, max_wait, only_if = rule
+        if rule.never:
+            return True
         key = (m.idx, name)
-        if self.condition(until, t):
+        if any(self.condition(alt, t) for alt in rule.until):
             self.hold_since.pop(key, None)
             return False
-        if key not in self.hold_since and only_if and not self.condition(only_if, t):
-            return False
-        start = self.hold_since.setdefault(key, t)
-        if t - start >= max_wait:
+        if key not in self.hold_since:
+            if rule.only_if and not self.condition(rule.only_if, t):
+                return False
+            max_wait = self.cooldown(m, name, t) if rule.max_wait == "cd" else rule.max_wait
+            predicted = self.predicted_release(rule.until, t)
+            if predicted is not None and predicted - t > max_wait + 1e-9:
+                return False
+            self.hold_since[key] = (t, max_wait)
+        start, max_wait = self.hold_since[key]
+        if t - start >= max_wait - 1e-9:
             self.hold_since.pop(key, None)
             return False
         return True
+
+    def next_ready(self, m: _Member, name: str, t: float) -> float | None:
+        """The earliest time that action can be cast (None for an ult: it waits on energy)."""
+        if name == "ult" or name not in m.actions:
+            return None
+        if name in m.max_charges:
+            self.refill(m, name, t)
+            if m.charges[name] > 0:
+                return max(t, m.last_use[name] + m.use_interval[name])
+            q = m.recharge[name]
+            return q[0] if q else None
+        return max(t, m.cd_ready.get(name, 0.0))
+
+    def predicted_release(self, until: tuple, t: float) -> float | None:
+        """When a hold's `until` will first hold, if every alternative is a `cast_within` / `cast_between` on an action
+        whose next cast can be predicted: that cast plus the alternative's minimum age. Else None."""
+        best = None
+        for alt in until:
+            parts = alt.split(":")
+            if "&" in alt or len(parts) < 5 or parts[1] not in ("cast_within", "cast_between") or not parts[2].isdigit():
+                return None
+            last = self.last_cast.get((int(parts[2]), parts[3]))
+            lo = float(parts[4]) if parts[1] == "cast_between" else 0.0
+            hi = float(parts[5]) if parts[1] == "cast_between" else float(parts[4])
+            nxt = self.next_ready(self.members[int(parts[2])], parts[3], t)
+            if nxt is None:
+                return None
+            cand = nxt + lo
+            if last is not None and t <= last + hi + 1e-9:   # the last cast's window is still to come
+                cand = min(cand, max(t, last + lo))
+            best = cand if best is None else min(best, cand)
+        return best
 
     # ---------------------------------------------------------------- stat sheets
 
