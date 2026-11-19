@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 from ssr.parallel import simulate_many
-from ssr.rotations import case_team, generate_cases, max_build
+from ssr.rotations import case_team, format_table, generate_cases, main, max_build, screen
 from ssr.sim import action_profiles
 from ssr.team import load_team
 
@@ -84,3 +84,40 @@ def test_sync_gap_from_first_hits(gd, team, noya_cases):
     c = next(c for c in noya_cases if c.hold["action"] == "skill" and "after Firefly skill" in c.label)
     assert c.hold["until"] == f"while:cast_between:1:skill:{round(gap, 3):g}:{round(gap, 3) + 0.5:g}"
     assert gap < 5
+
+
+@pytest.fixture(scope="module")
+def screened(gd, team):
+    return screen(gd, team)
+
+
+def test_screen_baseline_first_and_sorted(screened):
+    assert screened[0].case is None and screened[0].delta == 0
+    deltas = [r.delta for r in screened[1:]]
+    assert deltas == sorted(deltas, reverse=True)
+
+
+def test_never_skill_loses(gd, team, screened):
+    name = gd.char_name(team.members[0].char_id)
+    r = next(r for r in screened[1:] if r.case.label == f"{name} skill: never")
+    assert r.delta < 0 and r.casts_changed[(0, "skill")][1] == 0
+
+
+def test_hold_override_matches_case_team(gd, team, screened):
+    from ssr.sim import simulate
+    r = next(r for r in screened[1:] if r.delta != 0)
+    assert simulate(gd, case_team(team, r.case), max_build(gd, team)).total == pytest.approx(r.total, rel=1e-12)
+
+
+def test_format_table(team, screened):
+    out = format_table(team, screened, verbose=False, yaml_out=False)
+    assert "baseline total" in out and "%" in out
+    if any(r.delta == 0 and not r.casts_changed for r in screened[1:]):
+        assert "no effect:" in out
+    assert "until:" in format_table(team, screened, verbose=False, yaml_out=True)
+
+
+def test_cli_bad_path():
+    with pytest.raises(SystemExit) as e:
+        main(["nope.yaml"])
+    assert e.value.code == 2

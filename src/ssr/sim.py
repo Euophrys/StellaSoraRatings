@@ -220,14 +220,19 @@ class _Member:
 
 
 def simulate(gd: GameData, team: TeamConfig, build: Build, emblems: bool = True,
-             discs: tuple[list, list] | None = None, extra: list | None = None) -> SimResult:
+             discs: tuple[list, list] | None = None, extra: list | None = None,
+             hold: list | None = None) -> SimResult:
     """Simulate one fight.
+
+    hold: the team's `hold:` entries for this call (default the team's own; rotations.py runs a batch of them).
 
     discs: (main_slots, support_slots) as [(disc_id, copies)], default the team's lineup.
     extra: [(member_idx, Modifier | EmblemLine | EmblemSkillLevel | EmblemPotentialLevel | EmblemChargeEfficiency
             | ResolvedPotential)] for rating.
     """
     extra = extra or []
+    if hold is not None:
+        team = replace(team, hold=list(hold))
     discs_main, discs_support = discs if discs is not None else (team.discs_main, team.discs_support)
     disc_team = team.assumptions.get("disc_stats_target", "team") == "team"
     chars = gd.table("Character")
