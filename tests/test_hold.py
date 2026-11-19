@@ -9,7 +9,9 @@ from ssr.team import Build, load_team
 
 TEAMS = Path(__file__).parent / "fixtures"   # frozen copies of team files: never load teams/, the build page saves over it
 
-MCC_TOTAL = 11918435.010427034   # mistique_chixia_cosette with its own hold, captured before the hold rework
+# mistique_chixia_cosette with its own hold. 11,918,435 before holds released at the fight's end: its 2nd ult waited for
+# Cosette's skill at 120.0 s (the last tick, no damage); it now casts at 114.05 s, when Cosette's next skill is too late.
+MCC_TOTAL = 13249843.999100873
 
 
 @pytest.fixture(scope="module")
@@ -82,11 +84,12 @@ def test_predicted_wait_longer_than_max_wait_casts_now(gd, mcc):
 
 def test_cast_between(gd, mcc):
     rule = {"member": 0, "action": "ult", "until": "while:cast_between:2:skill:0.5:0.7", "max_wait": 30}
-    _, casts, _ = run(gd, replace(mcc, hold=[rule]))
+    _, casts, fight = run(gd, replace(mcc, hold=[rule]))
     cos = times(casts, 2, "skill")
     ults = times(casts, 0, "ult")
     assert ults
-    for u in ults:
+    span = fight.hit_span(fight.members[0], "ult")
+    for u in [u for u in ults if u < mcc.fight_length - span - 12]:   # before the end-of-fight release can apply
         age = u - max(c for c in cos if c <= u)
         assert 0.5 - 1e-6 <= age <= 0.75
 
@@ -99,7 +102,7 @@ def test_charges_condition(gd, cft):
     orig = S._Fight.cast
 
     def cast(self, m, name, t, from_cd=True):
-        if m.idx == 0 and name == "skill" and from_cd:
+        if m.idx == 0 and name == "skill" and from_cd and t < cft.fight_length - 30:   # not the end-of-fight release
             self.refill(m, name, t)
             seen.append(m.charges[name])
         return orig(self, m, name, t, from_cd)
@@ -129,3 +132,30 @@ def test_auto_end_without_autos(gd, mcc):
     _, _, fight = run(gd, replace(mcc, fight_length=1.0))
     fight.auto_hits = []
     assert fight.condition("while:auto_end", 0.5) == 1
+
+
+NEVER_TRUE = "while:squad:1:4"   # four Aqua Trekkers in a squad of three
+
+
+def test_no_ult_banked_at_end(gd, team):
+    held = replace(team, hold=[{"member": 0, "action": "ult", "until": NEVER_TRUE, "max_wait": 1000}])
+    r, casts, fight = run(gd, held)
+    span = fight.hit_span(fight.members[0], "ult")
+    ults = times(casts, 0, "ult")
+    assert len(ults) == 1
+    assert team.fight_length - span - team.tick - 1e-6 <= ults[0] <= team.fight_length - span + 1e-6
+
+
+def test_no_uses_banked_at_end(gd, cft):
+    held = replace(cft, hold=[{"member": 0, "action": "skill", "until": NEVER_TRUE, "max_wait": 1000}])
+    r, casts, fight = run(gd, held)
+    m = fight.members[0]
+    span = fight.hit_span(m, "skill")
+    skills = times(casts, 0, "skill")
+    assert len(skills) == m.max_charges["skill"]
+    assert skills[-1] <= cft.fight_length - span + 1e-6
+
+
+def test_never_is_exempt(gd, team):
+    held = replace(team, hold=[{"member": 0, "action": "ult", "until": "never"}])
+    assert simulate(gd, held, Build()).casts[(0, "ult")] == 0

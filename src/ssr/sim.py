@@ -574,6 +574,7 @@ class _Fight:
         self.alive: dict = defaultdict(list)   # (member, pool) -> [{"uid", "expire", "k", "ready"}] out, oldest first
         self.minion_uid = 0
         self.holds = {(int(h["member"]), h["action"]): _Hold.parse(h) for h in team.hold}
+        self.hit_spans: dict = {}    # (member, action) -> its last hit offset (hit_span)
         self.hold_since: dict = {}   # (member, action) -> (time the hold started, its max_wait in seconds)
 
         # resilience bar
@@ -1139,6 +1140,9 @@ class _Fight:
         if rule.never:
             return True
         key = (m.idx, name)
+        if self.too_late_to_hold(m, name, rule, t):
+            self.hold_since.pop(key, None)
+            return False
         if any(self.condition(alt, t) for alt in rule.until):
             self.hold_since.pop(key, None)
             return False
@@ -1155,6 +1159,28 @@ class _Fight:
             self.hold_since.pop(key, None)
             return False
         return True
+
+    def hit_span(self, m: _Member, name: str) -> float:
+        """Seconds from an action's cast to its last hit landing (0 with no hits)."""
+        key = (m.idx, name)
+        span = self.hit_spans.get(key)
+        if span is None:
+            hits = m.actions[name].hits if name in m.actions else []
+            span = self.hit_spans[key] = max((h.offset + (h.count - 1) * h.interval for h in hits), default=0.0)
+        return span
+
+    def too_late_to_hold(self, m: _Member, name: str, rule: "_Hold", t: float) -> bool:
+        """Nothing is held into the end of the fight: release when the time left only just fits spending every use
+        held and landing it, or when the predicted release comes too late for the hits to land."""
+        span = self.hit_span(m, name)
+        uses, gap = 1, 0.0
+        if name in m.max_charges:
+            self.refill(m, name, t)
+            uses, gap = max(1, m.charges[name]), m.use_interval[name]
+        if self.T - t <= (uses - 1) * gap + span + 1e-9:
+            return True
+        predicted = self.predicted_release(rule.until, t)
+        return predicted is not None and predicted + span > self.T + 1e-9
 
     def next_ready(self, m: _Member, name: str, t: float) -> float | None:
         """The earliest time that action can be cast (None for an ult: it waits on energy)."""
