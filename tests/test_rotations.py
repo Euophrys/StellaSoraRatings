@@ -121,3 +121,16 @@ def test_cli_bad_path():
     with pytest.raises(SystemExit) as e:
         main(["nope.yaml"])
     assert e.value.code == 2
+
+
+def test_charged_break_case_banks_uses(gd, cft):
+    # Chitose banks every stored use for a break: no cooldown cap (one recharge would cast before the bank fills)
+    cases = generate_cases(gd, cft, max_build(gd, cft))
+    brk = next(c for c in cases if c.hold["member"] == 0 and c.hold["action"] == "skill" and "break" in c.label)
+    assert "max_wait" not in brk.hold
+
+
+def test_casts_changed_shows_auto_strings(gd, cft):
+    res = screen(gd, cft)
+    r = next(r for r in res[1:] if r.case.label.endswith("finish auto string") and r.case.hold["action"] == "skill")
+    assert (0, "auto") in r.casts_changed

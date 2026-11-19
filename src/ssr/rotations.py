@@ -49,9 +49,9 @@ def generate_cases(gd: GameData, team: TeamConfig, build: Build) -> list[Case]:
     main_autos = bool(auto and auto.hits)
     out: list[Case] = []
 
-    def add(mi: int, a: str, what: str, until: str):
+    def add(mi: int, a: str, what: str, until: str, uncapped: bool = False):
         tag = " [replaces team hold]" if (mi, a) in held else ""
-        if until == "never":
+        if until == "never" or uncapped:   # uncapped: the until can't waste anything (stored uses release when full)
             out.append(Case(f"{names[mi]} {a}: {what}{tag}", {"member": mi, "action": a, "until": until},
                             (mi, a) in held))
             return
@@ -72,7 +72,7 @@ def generate_cases(gd: GameData, team: TeamConfig, build: Build) -> list[Case]:
                         f"while:cast_between:{bi}:{x}:{gap:g}:{gap + SYNC_WINDOW:g}")
             if has_bar:
                 until = "while:broken" + (f"|while:charges:{mi}:{a}:full" if p.charges > 1 else "")
-                add(mi, a, "wait for break", until)
+                add(mi, a, "wait for break", until, uncapped=p.charges > 1)
             if mi == 0 and main_autos:
                 add(mi, a, "finish auto string", "while:auto_end")
     return out
@@ -103,7 +103,7 @@ def screen(gd: GameData, team: TeamConfig) -> list[CaseResult]:
     out = []
     for c, r in zip(cases, results[1:]):
         changed = {k: (base.casts.get(k, 0), n) for k, n in r.casts.items()
-                   if k[1] != "auto" and n != base.casts.get(k, 0)}
+                   if n != base.casts.get(k, 0)}
         out.append(CaseResult(c, r.total, r.total / base.total - 1 if base.total else 0.0, changed))
     out.sort(key=lambda x: -x.delta)
     return [CaseResult(None, base.total, 0.0)] + out
@@ -120,7 +120,7 @@ def format_table(team: TeamConfig, results: list[CaseResult], verbose: bool = Fa
     width = max([len(r.case.label) for r in shown] + [4])
     lines.append(f"{'#':>3}  {'case':<{width}}  {'total':>15}  {'vs base':>8}  casts changed")
     for i, r in enumerate(shown, 1):
-        casts = ", ".join(f"{_who(names, mi)} {a} {b}→{c}" for (mi, a), (b, c) in sorted(r.casts_changed.items())) or "-"
+        casts = ", ".join(f"{_who(names, mi)} {'auto strings' if a == 'auto' else a} {b}→{c}" for (mi, a), (b, c) in sorted(r.casts_changed.items())) or "-"
         lines.append(f"{i:>3}  {r.case.label:<{width}}  {r.total:>15,.0f}  {r.delta:>+8.2%}  {casts}")
         if yaml_out:
             lines.append(f"{'':>5}{yaml.safe_dump([r.case.hold], default_flow_style=True, sort_keys=False).strip()}")
