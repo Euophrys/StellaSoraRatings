@@ -253,6 +253,37 @@ def simulate(gd: GameData, team: TeamConfig, build: Build, emblems: bool = True,
     return fight.result()
 
 
+@dataclass(frozen=True)
+class ActionProfile:
+    """A castable action's shape, for the rotation screen (rotations.py)."""
+    first_hit: float   # seconds from the cast to its first hit
+    last_hit: float    # ... to its last hit
+    charges: int       # stored uses (1 without)
+    cd: float          # base cooldown (0 for an ult: it waits on energy)
+
+
+def action_profiles(gd: GameData, team: TeamConfig, build: Build, emblems: bool = True) -> list[dict[str, ActionProfile]]:
+    """Each member's castable skill / ult in this build (after potentials and `ult_only_with`)."""
+    chars = gd.table("Character")
+    sink = _ModSink(team, classes=[chars[str(m.char_id)].get("Class", 0) for m in team.members],
+                    elements=[chars[str(m.char_id)].get("EET", 0) for m in team.members])
+    out = []
+    for i in range(len(team.members)):
+        m = _setup_member(gd, team, build, i, emblems, [], sink)
+        prof = {}
+        for name in ("skill", "ult"):
+            a = m.actions.get(name)
+            if a is None:
+                continue
+            ends = [(h.offset, h.offset + (h.count - 1) * h.interval) for h in a.hits]
+            prof[name] = ActionProfile(first_hit=min((x for x, _ in ends), default=0.0),
+                                       last_hit=max((y for _, y in ends), default=0.0),
+                                       charges=m.max_charges.get(name, 1),
+                                       cd=0.0 if name == "ult" else m.cd.get(name, 0.0))
+        out.append(prof)
+    return out
+
+
 # ---------------------------------------------------------------- setup: modifiers
 
 class _ModSink:
