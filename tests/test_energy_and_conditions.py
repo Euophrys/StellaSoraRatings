@@ -6,7 +6,7 @@ import yaml
 
 from ssr.kit import HitSpec, resolve_potential, role_status
 from ssr.sim import simulate
-from ssr.team import Build, SPECS, TeamDocError, load_team, team_from_doc
+from ssr.team import Build, TeamDocError, load_team, team_from_doc
 from pathlib import Path
 
 TEAMS = Path(__file__).parent / "fixtures"   # frozen copies of team files: never load teams/, the build page saves over it
@@ -141,15 +141,6 @@ def test_a_dance_with_bullets_stacks_skill_dmg(gd):
 
 
 # ---- stub roles
-
-
-@pytest.mark.parametrize("cid,role,want", [
-    (FL_NOYA, "main", "ok"), (TILIA, "support", "ok"),
-    (TILIA, "main", "frames"), (AMBER, "support", "frames"), (FL_NOYA, "support", "frames"),
-    (116, "main", "frames"), (155, "main", "frames"),
-])
-def test_role_status(cid, role, want):
-    assert role_status(SPECS / f"{cid}.yaml", role) == want
 
 
 @pytest.mark.parametrize("sec,want", [("stub: true", "stub"), ("untimed: true", "untimed"), ("timing: frames", "frames"),

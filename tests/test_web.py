@@ -84,9 +84,11 @@ def test_catalog_lists_spec_trekkers(client):
 
 
 def test_catalog_says_which_role_kits_are_real(client):
-    by_name = {t["name"]: t for t in client.get("/api/catalog")["trekkers"]}
-    assert by_name["Firstlight Noya"]["roles"]["main"]["kit"] == "ok"
-    assert by_name["Tilia"]["roles"]["main"]["kit"] == "frames"
+    from ssr.kit import SPECS, role_status
+    trekkers = client.get("/api/catalog")["trekkers"]
+    kits = {(t["id"], r): v["kit"] for t in trekkers for r, v in t["roles"].items()}
+    assert {"ok", "frames"} <= set(kits.values())
+    assert kits == {k: role_status(SPECS / f"{k[0]}.yaml", k[1]) for k in kits}
 
 
 def test_team_list_and_get(client, monkeypatch):

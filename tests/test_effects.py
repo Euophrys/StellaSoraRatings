@@ -17,10 +17,12 @@ def test_ripples_triggered_buff_from_data(gd):
     assert trig and trig[0].trigger.max_stacks == 9 and trig[0].trigger.duration == 15
 
 
-def test_disc_buff_without_spec_is_assumed(gd):
-    mods, _ = disc_modifiers(gd, 214030, copies=1)   # A Moment in the Afternoon: no spec file
+def test_disc_buff_without_spec_is_assumed(gd, monkeypatch):
+    import ssr.effects as eff
+    monkeypatch.setattr(eff, "_disc_spec", lambda disc_id: None)   # every disc has a spec now: pretend this one hasn't
+    mods, _ = disc_modifiers(gd, 214030, copies=1)   # A Moment in the Afternoon
     trig = [m for m in mods if m.trigger is not None]
-    assert all(m.assumed for m in trig if m.trigger.event == "unknown")
+    assert trig and all(m.trigger.event == "unknown" and m.assumed for m in trig)
     assert trig[0].stat == elem_stat(ELEM_TAKEN_BASE, 5) and trig[0].target == "enemy"
 
 

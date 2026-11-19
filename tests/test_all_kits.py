@@ -1,5 +1,5 @@
-"""Kits not timed in game (`timing: frames` or `untimed: true`): every one loads, simulates, and leaves nothing to
-the 100% uptime default."""
+"""Every kit role, user-timed (`ok`) or timed from frame data (`frames`): it names real hits and tags, simulates with
+each potential, and leaves nothing to the 100% uptime default."""
 import re
 from pathlib import Path
 
@@ -17,13 +17,21 @@ PARTNERS = {2: ("Amber", ["Flora", "Chixia"]), 5: ("Firstlight Noya", ["Tilia", 
             6: ("Mistique", ["Cosette", "Flora"]), 4: ("Noya", ["Canace", "Ann"])}
 
 
-def _untimed():
+def _roles():
     out = []
     for p in sorted(SPECS.glob("*.yaml")):
         for role in ("main", "support"):
-            if role_status(p, role) in ("untimed", "frames"):
+            if role_status(p, role) in ("ok", "untimed", "frames"):
                 out.append((int(p.stem), role))
     return out
+
+
+# Known gaps, left for the user to decide (modelling rules: don't silently pick). strict: fails once fixed.
+UNSCOPED = {(155, "support"): "515526 Snowfall's Heartbeat: Skill DMG has no hit_tags, applied to all of Shia's hits"}
+
+
+def _known(cases, gaps):
+    return [pytest.param(*c, marks=pytest.mark.xfail(strict=True, reason=gaps[c])) if c in gaps else c for c in cases]
 
 
 def _walk(o):
@@ -51,16 +59,19 @@ def _team(gd, cid, role, talents=0):
                               "enemy": {"res": 250, "defense": 500}})
 
 
-@pytest.mark.parametrize("cid,role", _untimed())
+@pytest.mark.parametrize("cid,role", _roles())
 def test_kit_names_real_hits_and_tags(gd, cid, role):
     doc = yaml.safe_load(Path(SPECS / f"{cid}.yaml").read_text(encoding="utf-8"))
     sec = doc[role]
+    if role == "support":
+        assert "auto" not in (sec.get("actions") or {}), "a support has no auto string"
     tags = {"mark"} | set((sec.get("mark") or {}).get("tags", ()))
     for d in _walk(sec):
         tags |= set(d.get("tags", ()))
     for d in _walk(sec):
         if d.get("hit"):
             assert str(d["hit"]) in gd.table("HitDamage"), f"no HitDamage row {d['hit']}"
+            assert str(d["hit"]).startswith(str(cid)), f"hit {d['hit']} is another Trekker's"
         for key in ("event", "when"):
             if isinstance(d.get(key), str):
                 for m in re.finditer(r"(?:hit|marker):self:(\w+)", d[key]):
@@ -72,21 +83,21 @@ def test_kit_names_real_hits_and_tags(gd, cid, role):
         assert not (set(p.get("tags", ())) & set(re.findall(r"hit:self:(\w+)", p["event"]))), f"{p} re-triggers itself"
 
 
-@pytest.mark.parametrize("cid,role", _untimed())
+@pytest.mark.parametrize("cid,role", _known(_roles(), UNSCOPED))
 def test_no_potential_runs_on_an_assumed_trigger(gd, cid, role):
     team = _team(gd, cid, role)
     member = team.members[0 if role == "main" else 1]
     pools = potential_pools(gd, cid, role)
     for kind in ("pink", "normal", "common"):
         for pid in pools[kind]:
-            lv = 1 if kind == "pink" else 6
-            for m in resolve_potential(gd, member.kit, pid, lv).modifiers:
-                assert not m.needs_scope, f"{pid} {gd.item_name(pid)}: {m.label()} has no hit scope"
-                assert not (m.trigger and m.trigger.event == "unknown" and m.trigger.uptime is None), \
-                    f"{pid} {gd.item_name(pid)}: {m.label()} has no trigger"
+            for lv in ((1,) if kind == "pink" else (1, 6, 9)):   # 9: Lv6 plus a +3 emblem
+                for m in resolve_potential(gd, member.kit, pid, lv).modifiers:
+                    assert not m.needs_scope, f"{pid} {gd.item_name(pid)}: {m.label()} has no hit scope"
+                    assert not (m.trigger and m.trigger.event == "unknown" and m.trigger.uptime is None), \
+                        f"{pid} {gd.item_name(pid)}: {m.label()} has no trigger"
 
 
-@pytest.mark.parametrize("cid,role", _untimed())
+@pytest.mark.parametrize("cid,role", _roles())
 def test_kit_simulates_every_potential_and_talent(gd, cid, role):
     team = _team(gd, cid, role)
     base = simulate(gd, team, Build())
@@ -101,11 +112,6 @@ def test_kit_simulates_every_potential_and_talent(gd, cid, role):
     known = {"Ann key talent 1230348", "Snowish Laru key talent 1580464"}   # docs/assumptions.md, Key talents
     assert not [u for u in t5.unknown_modifiers if "key talent" in u and gd.char_name(cid) in u
                 and not any(k in u for k in known)]
-
-
-def test_frames_is_a_role_status():
-    assert role_status(SPECS / "108.yaml", "main") == "frames"
-    assert role_status(SPECS / "108.yaml", "support") == "frames"
 
 
 def test_no_role_is_left_untimed():

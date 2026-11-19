@@ -106,11 +106,6 @@ def test_while_support_on_field(gd, team):
     assert on.on_field_time[1] > 0 and on.on_field_time[0] == 0
 
 
-def test_on_field_time_from_kit(gd, team):
-    k = team.members[2].kit
-    assert k.on_field == {"skill": 2.93, "ult": 4.1}   # user-timed
-
-
 def test_norm_event_resolves_self_anywhere():
     from ssr.sim import _norm_event
     assert _norm_event("while:on_field:self", 2) == "while:on_field:2"

@@ -32,10 +32,15 @@ def test_minion_statuses_track_summons(gd, team):
     assert 0 < r.status_time["dragon"] <= 7.067 * 3 * casts + 0.1
 
 
-def test_markers_deal_no_damage(gd, team):
-    r = simulate(gd, team, Build())
-    assert all(v >= 0 for v in r.by_slot.values())
-    assert (CHIXIA, "marker") not in r.by_slot
+def test_markers_deal_no_damage(gd, team, monkeypatch):
+    """Marker hits (hit 0) only emit `marker:` events: they fire, but never reach the damage formula."""
+    from ssr import sim as S
+    ids, orig = [], S.hit_damage
+    monkeypatch.setattr(S, "hit_damage", lambda hd, *a, **k: (ids.append(hd.id) or orig(hd, *a, **k)))
+    seen = Modifier(stat=0, value=0, target="main", name="ticked", source="t",
+                    trigger=Trigger(event=f"marker:{CHIXIA}:dragon_up", duration=0.5))
+    r = simulate(gd, team, Build(), extra=[(CHIXIA, seen)])
+    assert r.status_time.get("ticked", 0) > 0 and ids and 0 not in ids
 
 
 def test_without_tiger_slot_0_is_a_dragon(gd, team):

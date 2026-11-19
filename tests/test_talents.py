@@ -5,7 +5,7 @@ from dataclasses import replace
 import pytest
 import yaml
 
-from ssr.data import GameData, REPO_ROOT
+from ssr.data import REPO_ROOT
 from ssr.effects import Modifier, Trigger
 from ssr.game import talent_groups, talent_nodes
 from ssr.kit import BuffSpec, load_kit, resolve_buffs
@@ -16,11 +16,6 @@ from ssr.team import Build, load_team
 from pathlib import Path
 
 TEAMS = Path(__file__).parent / "fixtures"   # frozen copies of team files: never load teams/, the build page saves over it
-
-
-@pytest.fixture(scope="module")
-def gd():
-    return GameData()
 
 
 @pytest.fixture(scope="module")

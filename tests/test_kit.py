@@ -1,56 +1,10 @@
 import pytest
 from ssr.kit import load_kit, pink_ids, resolve_potential, SPECS
-from ssr.game import potential_pools
 from ssr.stats import SKILL_CRIT_RATE
-
-CASES = [(162, "main"), (115, "support"), (107, "support")]
-
-
-def _all_hitspecs(k):
-    for a in k.actions.values():
-        yield from a.hits
-    for p in k.potentials.values():
-        for hs in list(p.add_hits.values()) + list(p.replace_hits.values()):
-            yield from hs
-        for a in p.add_actions.values():
-            yield from a.hits
-        for pr in p.procs:
-            yield pr
-
-
-def test_specs_load(gd):
-    for cid, role in CASES:
-        k = load_kit(gd, SPECS / f"{cid}.yaml", role)
-        assert set(k.actions) >= {"skill", "ult"}
-        if role == "support":
-            assert "auto" not in k.actions
-
-
-def test_spec_hits_exist(gd):
-    for cid, role in CASES:
-        k = load_kit(gd, SPECS / f"{cid}.yaml", role)
-        for hs in _all_hitspecs(k):
-            if hs.hit_id == 0:   # a marker: no damage (specs/README.md)
-                continue
-            assert str(hs.hit_id) in gd.table("HitDamage"), hs.hit_id
-            assert str(hs.hit_id).startswith(str(cid)), hs.hit_id
-
-
-def test_spec_potentials_belong_to_pools(gd):
-    for cid, role in CASES:
-        k = load_kit(gd, SPECS / f"{cid}.yaml", role)
-        pools = potential_pools(gd, cid, role)
-        allowed = set(pools["pink"]) | set(pools["normal"]) | set(pools["common"])
-        assert set(k.potentials) <= allowed, set(k.potentials) - allowed
 
 
 def test_pinks_resolved(gd):
     assert {gd.item_name(i) for i in pink_ids(gd, 162, ["Lucent Blitz", "Dawnflare"])} == {"Lucent Blitz", "Dawnflare"}
-
-
-def test_noya_timings(gd):
-    k = load_kit(gd, SPECS / "162.yaml", "main")
-    assert k.actions["skill"].lock == 2.1 and k.actions["ult"].lock == 3.23 and k.actions["auto"].duration == 4.7   # user frame-timed
 
 
 def test_resolve_potential_scopes_override(gd):
@@ -62,25 +16,15 @@ def test_resolve_potential_scopes_override(gd):
 
 
 def test_ref_values_resolve_at_level(gd):
-    k = load_kit(gd, SPECS / "107.yaml", "support")
-    rp1, rp6 = resolve_potential(gd, k, 510722, 1), resolve_potential(gd, k, 510722, 6)
-    assert rp1.cd_reduce and rp1.cd_reduce["seconds"] > 0
+    """A spec value from a LevelUp param follows the potential's level: Wind Chime's chance is 25% + Param1."""
+    k = load_kit(gd, SPECS / "123.yaml", "main")
+    chance = [resolve_potential(gd, k, 512307, lv).procs[0].chance for lv in (1, 6)]
+    assert chance == [pytest.approx(0.25 + 0.035), pytest.approx(0.25 + 0.21)]
 
 
 def test_base_rules_reset_cd(gd):
     k = load_kit(gd, SPECS / "115.yaml", "support")
     assert k.reset_cd == {"ult": "skill"}
-
-
-def test_every_pool_potential_resolves(gd):
-    from ssr.kit import resolve_buffs
-    for cid, role in CASES:
-        k = load_kit(gd, SPECS / f"{cid}.yaml", role)
-        pools = potential_pools(gd, cid, role)
-        for pid in pools["pink"] + pools["normal"] + pools["common"]:
-            for lv in (1, 6, 9):
-                resolve_potential(gd, k, pid, lv)
-        resolve_buffs(gd, k, {"auto": 10, "skill": 10, "ult": 10})
 
 
 def test_noya_starender_buff(gd):

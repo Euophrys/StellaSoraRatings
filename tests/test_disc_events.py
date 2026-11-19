@@ -96,11 +96,28 @@ def test_dodge_spam_only_with_its_potentials(gd):
     assert fast > 2.5 * slow
 
 
-def test_dodges_wait_for_control(gd, team):
-    # FL Noya's skill locks autos for 5 s: no dodge may start inside a lock
+def test_dodges_wait_for_control(gd, team, monkeypatch):
+    """A dodge due during a cast's lock (no control) waits for the lock to end."""
+    from ssr.sim import _Fight
     team = replace(_bar_off(team), assumptions={**team.assumptions, "dodge_interval": 3})
-    r = simulate(gd, team, Build(), extra=[(0, _status("dodged", "dodge:main", 0.05))])
-    assert r.status_time["dodged"] > 0
+    ticks, dodges = [], []   # (t, lock_until, next_dodge) at the start of each tick; dodge times
+    clock, emit = _Fight.clock_events, _Fight.emit
+
+    def spy_clock(self, t):
+        ticks.append((t, self.lock_until, self.next_dodge))
+        return clock(self, t)
+
+    def spy_emit(self, ev, t):
+        if ev == "dodge:0":
+            dodges.append(t)
+        return emit(self, ev, t)
+    monkeypatch.setattr(_Fight, "clock_events", spy_clock)
+    monkeypatch.setattr(_Fight, "emit", spy_emit)
+    simulate(gd, team, Build())
+    lock_at = {t: lock for t, lock, _ in ticks}
+    assert len(dodges) > 10
+    assert all(t >= lock_at[t] - 1e-9 for t in dodges)                     # none inside a lock
+    assert any(due <= t < lock - 1e-9 for t, lock, due in ticks)           # and some had to wait for one
 
 
 def test_nanoha_dodge_cancels_every_string(gd):
