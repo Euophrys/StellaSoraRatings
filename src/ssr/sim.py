@@ -613,6 +613,7 @@ class _Fight:
         self.once_used: dict = defaultdict(set)   # (kind, owner, id) -> its "&once" event alternatives already used
         self.auto_clock = 0.0
         self.auto_loop = 0
+        self.auto_done_at = -math.inf   # when the main's auto string last completed (while:auto_end)
         for m in members:
             for name in m.actions:
                 m.cd_ready[name] = 0.0
@@ -668,6 +669,30 @@ class _Fight:
         if kind == "cd_within":   # while:cd_within:<member>:<action>:<seconds>: cooldown left <= N s
             return int(any(members[mi].cd_ready.get(parts[3], 0.0) - t <= float(parts[4]) + 1e-9
                            for mi in self.who(parts[2])))
+        if kind == "cast_between":   # while:cast_between:<who>:<action>:<min>:<max>: last cast between min and max s ago
+            lo, hi = float(parts[4]), float(parts[5])
+            for mi in self.who(parts[2]):
+                last = self.last_cast.get((mi, parts[3]))
+                if last is not None and lo - 1e-9 <= t - last <= hi + 1e-9:
+                    return 1
+            return 0
+        if kind == "charges":   # while:charges:<who>:<action>>=N (or >N), or ...:<action>:full: stored uses ready
+            full = len(parts) > 4 and parts[4] == "full"
+            act, op, want = (parts[3], "", "") if full else re.split("(>=?)", parts[3])
+            for mi in self.who(parts[2]):
+                mb = members[mi]
+                if act not in mb.actions:
+                    continue
+                if act in mb.max_charges:
+                    self.refill(mb, act, t)
+                    have, most = mb.charges[act], mb.max_charges[act]
+                else:
+                    have, most = int(self.ready(mb, act, t)), 1
+                if (have >= most if full else have >= float(want) - 1e-9 if op == ">=" else have > float(want) + 1e-9):
+                    return 1
+            return 0
+        if kind == "auto_end":   # while:auto_end: the main's auto string completed on the previous tick (or no autos)
+            return int(not self.auto_hits or t - self.auto_done_at <= self.dt + 1e-9)
         if kind == "in_action":   # while:in_action:<member>:<action>: within that action's lock after its last cast
             act = parts[3]
             for mi in self.who(parts[2]):
@@ -1458,6 +1483,7 @@ class _Fight:
         if c1 >= self.auto_len - 1e-9:
             c1 = 0.0
             self.auto_loop += 1
+            self.auto_done_at = t
             self.main.cast_count["auto"] += 1
         self.auto_clock = c1
 
