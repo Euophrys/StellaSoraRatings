@@ -127,15 +127,15 @@ User-timed 2026-11-17 (main autos and skill; support skill and ult). The main's 
 
 ## Kaede
 
-Frame data (2026-12-04), with user timings for the support: ult 3.67 s on the field, skill with Ember Combo 14.27 s, and the 16 s skill cooldown runs from the cast.
+Frame data (2026-12-04), with user timings: the ult's hits and the main's ult lock (1.167 s), the support's ult 3.67 s on the field, skill with Ember Combo 14.27 s, and the 16 s skill cooldown runs from the cast.
 
 - **Crimson Slam cycles base, base, Blazing.** Each base bash gives 1 Emberheat. The Blazing bash gives none (GUESS: the text ties Emberheat to the base bash; if it gave one, Blazing would come every 2nd cast after the first). Locks are the clips' combo-window ends: 0.7 s base, 1.5 s Blazing.
 - **Searing Flame** lasts 8 s (Word 4059 text; no BuffValue row). **Blazing Variant:** while it's up, each auto string is strike 1 then Blazing Cleave (the `Normal_Attack_Sp_P08` clip, 1.712 s), and every Blazing Cleave can trigger Ignis Mark (GUESS: read as general).
 - **Crimson Cyclone:** one splitting bullet per cast (GUESS: Crimson Cascade's extra bash may fire one too). Hexblade and Wheelblade flights are 0.2 s (GUESS).
-- **Ult:** the shield's 16 ticks start 0.5 s after the throw (GUESS); it detonates at its 8 s life (data). Blade Renewal's volleys come 2/4/6/8 s after the throw.
+- **Ult** (user): the throw hits at +0.467, then the shield ticks from +0.9 every 0.533 s (16 frames; the text's 16 ticks span 8 s). The detonation comes with the last tick (GUESS, from the shield's 8 s life), the Wheelblades 0.2 s later. Blade Renewal's volleys come every 2 s from the first tick (GUESS). The support's ult is assumed to hit like the main's.
 - **Support skill without Ember Combo:** 5.3 s on the field (GUESS: both clips + the ult's measured 1.3 s exit). Spark Wheels: 8 per Sanctuary, the first 1.5 s after it lands (GUESS).
 - **Ember Combo:** after the first Lunge, Kaede alternates her auto's first strike and Crimson Lunge, each clip chained at its 1.0 s combo window: 7 autos and 6 more Lunges in her 14.27 s (GUESS). This is the biggest open number: each Lunge is 1,200% at skill Lv10.
 - **Whirlblade:** Whirling Surge gives one every second for Sanctuary's 12 s, and keeps giving them (and firing Hexblades) at the stack cap (GUESS). Wheelspin Unending's crit gains are every 2nd Spark Wheel / Hexblade hit, at most one per 0.75 s (GUESS: ~50% crit). With both pinks the two sources add up, and each gain fires a Hexblade.
 - **Crimson Riposte** doubles every Lunge (GUESS: the main triggers an Ignis Mark within 15 s of each). **Whirl Resonance:** any Mark the main triggers counts as generating Conflagration (GUESS).
-- **Crit-based lines** (Frontline Rally, Thrifty Homemaking T5) fire on every 2nd hit (GUESS ~50% crit). **"Petal Bloom members"** aren't modelled: Sisterly Wish / Encouragement need an all-Ignis squad, and Radiant Burst an Ignis Vanguard.
+- **Crit-based lines** (Frontline Rally, Thrifty Homemaking T5) fire on every 2nd hit (GUESS ~50% crit). **Petal Bloom** (user: Kaede, Nazuka, Fuyuka, Nazuna) is read from data, `CharacterDes.Force` 12.
 - **Shields** (Sisterly Guard, Sisterly Sanctuary, Sanctuary's, Blazing's) have no damage value. A Tipsy Midnight (T2) counts the main as shielded during Blazing's 8 s shield (main) or Sanctuary's 12 s (support), and ignores other Trekkers' shields.

@@ -1,14 +1,15 @@
 """Kaede (121) and the engine features her kit needs: per-cast `locks`, alternate auto strings (`auto_*` with `when`),
-a potential's `on_field` and `status_max`, and `while:squad:<EET>:<n>:<class>`."""
+a potential's `on_field` and `status_max`, `while:members:<group>:<n|all>` and `faction:` groups (Petal Bloom)."""
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
+import yaml
 
 from ssr.builds import with_pinks
 from ssr.kit import ActionSpec, resolve_potential
 from ssr.sim import _lock, simulate
-from ssr.team import Build, load_team
+from ssr.team import Build, load_team, team_from_doc
 
 TEAMS = Path(__file__).parent / "fixtures"   # frozen copies of team files: never load teams/, the build page saves over it
 
@@ -16,6 +17,7 @@ KAEDE = 121
 CYCLONE, BLAZING_ECHO, BLAZING_VARIANT = 512101, 512104, 512108
 SURGE, UNENDING, EMBER_COMBO = 512122, 512121, 512123
 OVERFLOW, WHIRL_RESONANCE, RADIANT_BURST = 512125, 512127, 512129
+SISTERLY_WISH = 512111
 
 
 @pytest.fixture(scope="module")
@@ -63,15 +65,46 @@ def test_potential_on_field_replaces_the_kit_value(gd, support_team):
     assert per_cast_plain < 6
 
 
-def test_squad_condition_with_class(gd, support_team, main_team):
-    # Radiant Burst needs an Ignis Vanguard: Amber is one; Kaede + Flora + Chixia has none.
-    t = with_pinks(support_team, 1, [SURGE, EMBER_COMBO])
-    base = simulate(gd, t, Build()).total
-    assert simulate(gd, t, Build().with_potential(KAEDE, RADIANT_BURST, 6)).total > base
+def _main_doc_with(supports: list[dict]) -> dict:
+    doc = yaml.safe_load((TEAMS / "kaede_flora_chixia.yaml").read_text())
+    doc["members"] = doc["members"][:1] + supports
+    return doc
+
+
+NAZUNA = {"trekker": "Nazuna", "role": "support", "pinks": []}     # Terra, Petal Bloom
+TILIA = {"trekker": "Tilia", "role": "support", "pinks": []}       # Lux, not Petal Bloom
+FLORA = {"trekker": "Flora", "role": "support", "pinks": []}       # Ignis
+
+
+def _gain(gd, team, pid, level=6):
+    return simulate(gd, team, Build().with_potential(KAEDE, pid, level)).total / simulate(gd, team, Build()).total - 1
+
+
+def test_members_condition_with_class_and_faction(gd, support_team, main_team):
+    # Radiant Burst: an Ignis Vanguard (Amber) or another Petal Bloom member; Kaede + Flora + Chixia has neither.
+    assert _gain(gd, with_pinks(support_team, 1, [SURGE, EMBER_COMBO]), RADIANT_BURST) > 0
     kaede_sup = load_team(gd, TEAMS / "amber_kaede_flora.yaml").members[1]
     no_vanguard = replace(main_team, members=[main_team.members[2], kaede_sup, main_team.members[1]])   # Chixia main
-    nb = simulate(gd, no_vanguard, Build()).total
-    assert simulate(gd, no_vanguard, Build().with_potential(KAEDE, RADIANT_BURST, 6)).total == pytest.approx(nb)
+    assert _gain(gd, no_vanguard, RADIANT_BURST) == pytest.approx(0)
+
+
+def test_petal_bloom_counts_for_all_ignis_lines(gd):
+    # Sisterly Wish: "only Ignis Trekkers or Petal Bloom members": Nazuna (Terra) counts, Tilia (Lux) doesn't
+    with_nazuna = team_from_doc(gd, _main_doc_with([FLORA, NAZUNA]))
+    with_tilia = team_from_doc(gd, _main_doc_with([FLORA, TILIA]))
+    assert _gain(gd, with_nazuna, SISTERLY_WISH) > 0.05
+    assert _gain(gd, with_tilia, SISTERLY_WISH) == pytest.approx(0)
+
+
+def test_faction_target_passes_the_disc_element_lock(gd):
+    from ssr.sim import _ModSink
+    from ssr.effects import Modifier
+    team = team_from_doc(gd, _main_doc_with([FLORA, NAZUNA]))
+    sink = _ModSink(team, classes=[2, 3, 3], elements=[2, 2, 3], factions=[12, 0, 12])
+    sink.add(Modifier(stat=1, value=0.1, source="t", target="element:2+faction:12"), 0, element=2)
+    sink.add(Modifier(stat=1, value=0.1, source="t", target="team"), 0, element=2)
+    assert sink.mods[0].receivers == [0, 1, 2]   # Nazuna is named as Petal Bloom
+    assert sink.mods[1].receivers == [0, 1]      # the squad: Ignis only
 
 
 def test_status_max_raises_whirlblade_stacks(gd, support_team):

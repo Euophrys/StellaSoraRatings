@@ -106,47 +106,61 @@ def _event_matches(pattern: str, ev: str) -> bool:
     return all(a == b or a == "any" for a, b in zip(p, e))
 
 
-def _expand_who(ev: str, n: int, classes: list[int], elements: list[int] | None = None) -> str:
-    """Who-tokens that depend on the team: `support` (members 1..n-1), `class<N>` (members of Character.Class N),
-    `element<N>` (Trekkers of EET N), and intersections joined with `/` (`support/element6`: an Umbra support).
-    E.g. `hit:class2:skill_dmg` = Skill DMG dealt by a Versatile Trekker. Expanded into `|` alternatives."""
+def _group(sel: str, n: int, classes: list[int], elements: list[int] | None,
+           factions: list[int] | None = None, targets: bool = False) -> set[int] | None:
+    """Members picked by a group selector: `support`, `class<N>`, `element<N>`, `faction<N>` (CharacterDes.Force N,
+    e.g. faction12 = Petal Bloom), intersections joined with `/` and unions with `+` (`element2+faction12`: Ignis
+    Trekkers and Petal Bloom members). The `:` forms (`class:2`) work too; as `targets`, also `main` and `team`
+    ("main/class:1/element:4"). None if a token isn't a group."""
+    out: set[int] = set()
+    for part in sel.split("+"):
+        sets = []
+        for tok in part.split("/"):
+            tok = tok.replace(":", "")
+            if tok == "support":
+                sets.append(set(range(1, n)))
+            elif targets and tok in ("main", "team"):
+                sets.append({0} if tok == "main" else set(range(n)))
+            elif tok.startswith("class") and tok[5:].isdigit():
+                sets.append({i for i, c in enumerate(classes) if c == int(tok[5:])})
+            elif tok.startswith("element") and tok[7:].isdigit():
+                sets.append({i for i, e in enumerate(elements or []) if e == int(tok[7:])})
+            elif tok.startswith("faction") and tok[7:].isdigit():
+                sets.append({i for i, f in enumerate(factions or []) if f == int(tok[7:])})
+            else:
+                return None
+        out |= set.intersection(*sets)
+    return out
+
+
+def _expand_who(ev: str, n: int, classes: list[int], elements: list[int] | None = None,
+                factions: list[int] | None = None) -> str:
+    """Who-tokens that depend on the team (see `_group`), e.g. `support/element6` (an Umbra support) or
+    `hit:class2:skill_dmg` (Skill DMG dealt by a Versatile Trekker). Expanded into `|` alternatives."""
     if "|" in ev:
-        return "|".join(_expand_who(e, n, classes, elements) for e in ev.split("|"))
+        return "|".join(_expand_who(e, n, classes, elements, factions) for e in ev.split("|"))
     base, amp, rest = ev.partition("&")
     parts = base.split(":")
     if len(parts) < 2:
         return ev
-
-    def members_of(tok: str):
-        if tok == "support":
-            return set(range(1, n))
-        if tok.startswith("class") and tok[5:].isdigit():
-            return {i for i, c in enumerate(classes) if c == int(tok[5:])}
-        if tok.startswith("element") and tok[7:].isdigit():
-            return {i for i, e in enumerate(elements or []) if e == int(tok[7:])}
-        return None
-    sets = [members_of(tok) for tok in parts[1].split("/")]
-    if any(x is None for x in sets):
+    if parts[0] in ("while", "never"):
         return ev
-    idx = sorted(set.intersection(*sets))
+    group = _group(parts[1], n, classes, elements, factions)
+    if group is None:
+        return ev
+    idx = sorted(group)
     if not idx:
         return f"never:{parts[0]}"
     return "|".join(":".join([parts[0], str(i)] + parts[2:]) + amp + rest for i in idx)
 
 
 def _targets(target: str, owner: int, n: int, classes: list[int] | None = None,
-             elements: list[int] | None = None) -> list[int | str]:
-    if "/" in target:   # intersection of groups, e.g. "class:2/element:5" = Lux Versatile Trekkers
-        sets = [set(_targets(t, owner, n, classes, elements)) for t in target.split("/")]
-        return sorted(set.intersection(*sets), key=str)
-    if target == "support":
-        return list(range(1, n))
-    if target.startswith("class:"):
-        want = int(target.split(":")[1])
-        return [i for i, c in enumerate(classes or []) if c == want]
-    if target.startswith("element:"):   # Trekkers of one element (EET), e.g. "element:6" = Umbra Trekkers
-        want = int(target.split(":")[1])
-        return [i for i, e in enumerate(elements or []) if e == want]
+             elements: list[int] | None = None, factions: list[int] | None = None) -> list[int | str]:
+    # groups (`_group`): "element:6" = Umbra Trekkers, "class:2/element:5" = Lux Versatile Trekkers,
+    # "element:2+faction:12" = Ignis Trekkers and Petal Bloom members
+    group = _group(target, n, classes or [], elements, factions, targets=True) if target not in ("main", "team") else None
+    if group is not None:
+        return sorted(group)
     if target == "team":
         return list(range(n))
     if target == "main":
@@ -243,7 +257,8 @@ def simulate(gd: GameData, team: TeamConfig, build: Build, emblems: bool = True,
     disc_team = team.assumptions.get("disc_stats_target", "team") == "team"
     chars = gd.table("Character")
     sink = _ModSink(team, classes=[chars[str(m.char_id)].get("Class", 0) for m in team.members],
-                    elements=[chars[str(m.char_id)].get("EET", 0) for m in team.members])
+                    elements=[chars[str(m.char_id)].get("EET", 0) for m in team.members],
+                    factions=[gd.table("CharacterDes").get(str(m.char_id), {}).get("Force", 0) for m in team.members])
 
     members = [_setup_member(gd, team, build, i, emblems, extra, sink) for i in range(len(team.members))]
     _add_squad_mods(gd, team, discs_main, disc_team, sink)
@@ -277,7 +292,8 @@ def action_profiles(gd: GameData, team: TeamConfig, build: Build, emblems: bool 
     """Each member's castable skill / ult in this build (after potentials and `ult_only_with`)."""
     chars = gd.table("Character")
     sink = _ModSink(team, classes=[chars[str(m.char_id)].get("Class", 0) for m in team.members],
-                    elements=[chars[str(m.char_id)].get("EET", 0) for m in team.members])
+                    elements=[chars[str(m.char_id)].get("EET", 0) for m in team.members],
+                    factions=[gd.table("CharacterDes").get(str(m.char_id), {}).get("Force", 0) for m in team.members])
     out = []
     for i in range(len(team.members)):
         m = _setup_member(gd, team, build, i, emblems, [], sink)
@@ -300,27 +316,32 @@ def action_profiles(gd: GameData, team: TeamConfig, build: Build, emblems: bool 
 class _ModSink:
     """Collects the fight's modifiers: who each one reaches, and whether it's always on, averaged or event-driven."""
 
-    def __init__(self, team: TeamConfig, classes: list[int], elements: list[int]):
+    def __init__(self, team: TeamConfig, classes: list[int], elements: list[int], factions: list[int] | None = None):
         self.n = len(team.members)
         self.classes = classes
         self.elements = elements
+        self.factions = factions or [0] * self.n
         self.uptime_default = float(team.assumptions.get("unknown_trigger_uptime", 1.0))
         self.mods: list[_Mod] = []
         self.unknown: set[str] = set()
 
     def event(self, ev: str, owner: int) -> str:
         """An event pattern with its team-dependent who-tokens expanded and self/main resolved for `owner`."""
-        return _norm_event(_expand_who(ev, self.n, self.classes, self.elements), owner)
+        return _norm_event(_expand_who(ev, self.n, self.classes, self.elements, self.factions), owner)
 
     def add(self, m: Modifier, owner: int, src_target: str | None = None, element: int = 0):
         elements = self.elements
         if m.main_element and elements[0] != m.main_element:
             return   # "the main <Element> Trekker": the main isn't that element
-        rec = _targets(src_target or m.target, owner, self.n, self.classes, elements)
+        target = src_target or m.target
+        rec = _targets(target, owner, self.n, self.classes, elements, self.factions)
         if element:   # element-locked disc: only that element's Trekkers (or the enemy, if any are in the team)
             if element not in elements:
                 return
-            rec = [r for r in rec if r == "enemy" or elements[r] == element]
+            # ... and members a `faction:` group in the target names ("Ignis Trekkers and Petal Bloom members")
+            named = set().union(*[_group(p, self.n, self.classes, elements, self.factions) or set()
+                                  for p in target.split("+") if "faction" in p])
+            rec = [r for r in rec if r == "enemy" or elements[r] == element or r in named]
             if not rec:
                 return
         t = m.trigger
@@ -574,6 +595,7 @@ class _Fight:
         self.gd, self.team, self.members, self.main, self.n = gd, team, members, members[0], n
         self.elements = sink.elements
         self.classes = sink.classes
+        self.factions = sink.factions
         self.roles = [m.role for m in team.members]
         self.unknown = sink.unknown
         self.uptime_default = sink.uptime_default
@@ -771,10 +793,11 @@ class _Fight:
                            for md in self.by_event + self.scoped_const))
         if kind == "mark":   # while:mark:<element>: a Mark of that element is on the enemy
             return int(self.mark_up[int(parts[2])])
-        if kind == "squad":   # while:squad:<element>:<n>[:<class>]: at least n Trekkers of that element (and class)
-            el, want = int(parts[2]), int(parts[3])
-            cls = int(parts[4]) if len(parts) > 4 else None
-            return int(sum(e == el and (cls is None or c == cls) for e, c in zip(self.elements, self.classes)) >= want)
+        if kind == "squad":   # while:squad:<element>:<n>: at least n Trekkers of that element (EET) in the squad
+            return int(self.elements.count(int(parts[2])) >= int(parts[3]))
+        if kind == "members":   # while:members:<group>:<n|all>: at least n members of that group (`_group`), or all
+            group = _group(parts[2], self.n, self.classes, self.elements, self.factions) or set()
+            return int(len(group) == self.n if parts[3] == "all" else len(group) >= int(parts[3]))
         if kind == "on_field":
             who = parts[2]
             idx = [i for i in range(self.n) if (who == "any" or (who == "support" and self.roles[i] == "support")

@@ -2,15 +2,15 @@
 # "The Main Trekker gains a Shield" is `marker:any:shield_up` (Kaede's Blazing, Sanctuary, Sisterly Guard / Sanctuary;
 # Teresa's Surging Shield). Other kits' shields aren't tracked. Mapleflame goes to Ignis Versatile Trekkers.
 # "Ignis Skill / Auto Attack DMG Taken" is written as plain Skill / Auto Attack DMG Taken (61 / 60): fine in Ignis teams.
-# "Petal Bloom members" aren't modelled (Ignis Trekkers only).
+# "Ignis Trekkers and Petal Bloom members" is element:2+faction:12 (Petal Bloom: CharacterDes.Force 12).
 melody:
   - {stat: 18, value: Param1, target: "class:2/element:2", event: "marker:any:shield_up", duration: Param2, name: mapleflame}
   - {stat: 61, value: Param3, target: enemy, event: "hit:class2/element2:skill_dmg&while:status:mapleflame", duration: Param5}
   - {stat: 60, value: Param4, target: enemy, event: "hit:class2/element2:skill_dmg&while:status:mapleflame", duration: Param5}
 harmony1:
   - {stat: 18, value: Param1, target: team}
-  - {stat: 78, value: Param2, target: "element:2", event: "hit:class2/element2:skill_dmg", duration: Param3}
-  - {stat: 77, value: Param4, target: "element:2", event: "hit:class2/element2:auto_dmg", duration: Param5}
+  - {stat: 78, value: Param2, target: "element:2+faction:12", event: "hit:class2/element2:skill_dmg", duration: Param3}
+  - {stat: 77, value: Param4, target: "element:2+faction:12", event: "hit:class2/element2:auto_dmg", duration: Param5}
 harmony2:   # "when a Versatile Trekker gains Mapleflame": every shield, with an Ignis Versatile in the squad
-  - {stat: 56, value: Param1, target: "element:2", event: "marker:any:shield_up&while:squad:2:1:2", duration: Param2}
-  - {stat: 57, value: Param1, target: "element:2", event: "marker:any:shield_up&while:squad:2:1:2", duration: Param2}
+  - {stat: 56, value: Param1, target: "element:2+faction:12", event: "marker:any:shield_up&while:members:class2/element2:1", duration: Param2}
+  - {stat: 57, value: Param1, target: "element:2+faction:12", event: "marker:any:shield_up&while:members:class2/element2:1", duration: Param2}

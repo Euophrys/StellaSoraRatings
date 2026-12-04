@@ -6,6 +6,8 @@
 #   support ult: cast 07,28 -> leaves 11,18 (3.67 s on the field). The ult's text is right (hits and counts).
 #   support skill with Ember Combo: cast 32,02 -> leaves 46,10 (14.27 s); the 16 s cooldown shows ~2 s left then,
 #   so it runs from the cast.
+#   main ult: cast 17,12; throw hit 17,26 (+0.467), the shield's ticks from 18,09 (+0.9) 16 frames apart
+#   (18,25 19,11 ...: 0.533 s, so the text's 16 ticks span 8 s); first auto 18,24 (+1.4, so the lock is 1.167).
 # Crimson Slam cycles base, base, Blazing: each base bash gives 1 Emberheat, and Blazing (at 2) converts them
 # into Searing Flame. The Blazing bash gives no Emberheat (GUESS: the text ties Emberheat to the base bash).
 char_id: 121
@@ -61,13 +63,13 @@ main:
         - {hit: 121310003, offset: 1.417, tags: [cleave], cycle: [3, 3], requires: [512104], excludes: [512103]}
         - {hit: 121310301, offset: 1.417, tags: [cleave], cycle: [3, 3], requires_all: [512104, 512103]}
 
-    ult:                           # Wheelspin Wildfire: the shield is thrown at 0.817 (frames)
-      lock: 1.467                  # frames: combo-window end
+    ult:                           # Wheelspin Wildfire (user-timed)
+      lock: 1.167                  # user: first auto hit 1.4 s after the cast
       hits:
-        - {hit: 121400001, offset: 1.017, tags: [ult]}   # the throw (speed 15, 3 units)
-        - {hit: 121400002, count: 16, offset: 1.317, interval: 0.5, tags: [ult]}   # every 0.5 s for 8 s (text); first tick GUESS
-        - {hit: 121400004, offset: 8.817, tags: [ult]}   # detonation at the shield's 8 s life (data)
-        - {hit: 121400003, count: 4, offset: 9.017, interval: 0, tags: [ult]}   # 4 Wheelblades (text); flight GUESS 0.2 s
+        - {hit: 121400001, offset: 0.467, tags: [ult]}   # user: the throw
+        - {hit: 121400002, count: 16, offset: 0.9, interval: 0.533, tags: [ult]}   # user: from +0.9, 16 frames apart
+        - {hit: 121400004, offset: 8.9, tags: [ult]}   # detonation with the last tick (GUESS: the shield's 8 s life, data)
+        - {hit: 121400003, count: 4, offset: 9.1, interval: 0, tags: [ult]}   # 4 Wheelblades (text); flight GUESS 0.2 s
 
   buffs:
     - {effect: 12100001, level: skill, name: emberheat, event: "hit:self:bash_base", reset_on: ["marker:self:blazing"],
@@ -133,11 +135,10 @@ main:
         - {index: 0, hit_tags: []}
         - {index: 1, hit_tags: [cleave]}
 
-    512111:   # Sisterly Wish: all-Ignis squad: squad ATK, more for Versatile
+    512111:   # Sisterly Wish: a squad of only Ignis Trekkers or Petal Bloom members (faction 12): squad ATK, more for Versatile
       overrides:
-        - {index: 0, event: "while:squad:2:3", target: team}
-        - {index: 1, event: "while:squad:2:3", target: "class:2"}
-      note: "Petal Bloom members count as Ignis in the text: not modelled (all-Ignis squads only)."
+        - {index: 0, event: "while:members:element2+faction12:all", target: team}
+        - {index: 1, event: "while:members:element2+faction12:all", target: "class:2"}
 
     512112:   # Sisterly Composure: on dodge
       overrides:
@@ -159,10 +160,10 @@ main:
     512143:   # Wheelspin: Blade Renewal: 4 Wheelblades every 2 s while the ult is out (8 s)
       add_hits:
         ult:
-          - {hit: 121430001, count: 4, offset: 3.017, interval: 0, tags: [ult]}   # GUESS: from the shield's throw, 0.2 s flight
-          - {hit: 121430001, count: 4, offset: 5.017, interval: 0, tags: [ult]}
-          - {hit: 121430001, count: 4, offset: 7.017, interval: 0, tags: [ult]}
-          - {hit: 121430001, count: 4, offset: 9.017, interval: 0, tags: [ult]}
+          - {hit: 121430001, count: 4, offset: 3.1, interval: 0, tags: [ult]}   # GUESS: every 2 s from the shield's first tick, 0.2 s flight
+          - {hit: 121430001, count: 4, offset: 5.1, interval: 0, tags: [ult]}
+          - {hit: 121430001, count: 4, offset: 7.1, interval: 0, tags: [ult]}
+          - {hit: 121430001, count: 4, offset: 9.1, interval: 0, tags: [ult]}
 
 support:
   timing: frames   # animation frame data; on_field user-timed
@@ -194,12 +195,12 @@ support:
         - {hit: 121320101, count: 8, offset: 2.25, interval: 1.5, tags: [spark], requires: [512121]}
         - {hit: 121320101, count: 8, offset: 2.25, interval: 1.5, tags: [spark], requires: [512121]}
 
-    ult:                           # Wheelspin Wildfire (as the main's)
+    ult:                           # Wheelspin Wildfire: hits as the main's (user-timed there)
       hits:
-        - {hit: 121400001, offset: 1.017, tags: [ult]}
-        - {hit: 121400002, count: 16, offset: 1.317, interval: 0.5, tags: [ult]}
-        - {hit: 121400004, offset: 8.817, tags: [ult]}
-        - {hit: 121400003, count: 4, offset: 9.017, interval: 0, tags: [ult]}
+        - {hit: 121400001, offset: 0.467, tags: [ult]}
+        - {hit: 121400002, count: 16, offset: 0.9, interval: 0.533, tags: [ult]}
+        - {hit: 121400004, offset: 8.9, tags: [ult]}
+        - {hit: 121400003, count: 4, offset: 9.1, interval: 0, tags: [ult]}
 
   buffs:
     - {name: sanctuary, event: "cast:self:skill", duration: {ref: "BuffValue,NoLevel,12100101,Time,10K"}}   # on the main (its DMG cut and shield: no damage value)
@@ -267,19 +268,18 @@ support:
 
     512129:   # Radiant Burst: with an Ignis Vanguard in the squad, each Lunge cast -> squad ATK
       overrides:
-        - {index: 0, event: "hit:self:lunge_cast&while:squad:2:1:1", target: team}
-      note: "Needs an Ignis Vanguard (Petal Bloom members not modelled)."
+        - {index: 0, event: "hit:self:lunge_cast&while:members:class1/element2+faction12:2", target: team}   # Kaede + one more
 
     512130:   # Frontline Rally: on the field, the main's Auto crits -> Kaede's Auto DMG; her Auto DMG -> enemy Ignis DMG Taken
       overrides:
         - {index: 0, event: "hit:main:auto_dmg&while:on_field:self", every: 2}   # GUESS: every 2nd hit crits
         - {index: 1, event: "hit:self:auto_dmg&while:on_field:self", target: enemy}
 
-    512131:   # Sisterly Encouragement: all-Ignis squad: squad Crit DMG; Versatile and Support Crit Rate
+    512131:   # Sisterly Encouragement: only Ignis / Petal Bloom: squad Crit DMG; Versatile and Support Crit Rate
       overrides:
-        - {index: 0, event: "while:squad:2:3", target: team}
+        - {index: 0, event: "while:members:element2+faction12:all", target: team}
         - index: 1
-          event: "while:squad:2:3"
+          event: "while:members:element2+faction12:all"
           copies:
             - {target: "class:2"}
             - {target: "class:3"}
@@ -304,7 +304,7 @@ support:
     512143:   # Wheelspin: Blade Renewal
       add_hits:
         ult:
-          - {hit: 121430001, count: 4, offset: 3.017, interval: 0, tags: [ult]}
-          - {hit: 121430001, count: 4, offset: 5.017, interval: 0, tags: [ult]}
-          - {hit: 121430001, count: 4, offset: 7.017, interval: 0, tags: [ult]}
-          - {hit: 121430001, count: 4, offset: 9.017, interval: 0, tags: [ult]}
+          - {hit: 121430001, count: 4, offset: 3.1, interval: 0, tags: [ult]}
+          - {hit: 121430001, count: 4, offset: 5.1, interval: 0, tags: [ult]}
+          - {hit: 121430001, count: 4, offset: 7.1, interval: 0, tags: [ult]}
+          - {hit: 121430001, count: 4, offset: 9.1, interval: 0, tags: [ult]}
