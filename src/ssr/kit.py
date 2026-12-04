@@ -74,6 +74,8 @@ class ActionSpec:
     use_interval: float | None = None   # min seconds between uses of stored charges (None = Skill.UseInterval)
     dodge_at: float | None = None   # the main dodge-cancels this action at this offset (auto: the string's recovery; cast: cuts later hits) ...
     dodge_duration: float = 0.0     # ... and it then lasts this long (team assumption dodge_cancel, default on)
+    locks: tuple[float, ...] = ()   # per-cast locks, cycling: cast c uses locks[(c - 1) % len] instead of `lock`
+    when: str = ""                  # an `auto_*` string: played instead of `auto` while this condition holds
 
 
 @dataclass
@@ -122,6 +124,8 @@ class PotentialSpec:
     minion_rules: dict[str, dict] = field(default_factory=dict)  # {pool: {MinionSpec field: value}}
     ult_cost_scale: float = 1.0   # the ult's Energy cost is multiplied by this
     excludes: tuple[int, ...] = ()   # the whole potential does nothing if any of these is in the build
+    on_field: dict[str, float] = field(default_factory=dict)   # support: {action: seconds} on the battlefield instead
+    status_max: dict[str, object] = field(default_factory=dict)   # {status name: max stacks} for the kit's named buffs
     note: str = ""
 
 
@@ -197,6 +201,8 @@ class ResolvedPotential:
     cd_when: list[dict] = field(default_factory=list)
     ult_cost_scale: float = 1.0
     excludes: tuple[int, ...] = ()   # does nothing if any of these potentials is in the build
+    on_field: dict[str, float] = field(default_factory=dict)
+    status_max: dict[str, int] = field(default_factory=dict)
 
 
 def _ids(d: dict, key: str) -> tuple[int, ...]:
@@ -242,6 +248,7 @@ def _action(name: str, d: dict, skill_id: int | None) -> ActionSpec:
         charges=int(d.get("charges", 0)),
         use_interval=float(d["use_interval"]) if "use_interval" in d else None,
         dodge_at=dodge_at, dodge_duration=dodge_duration,
+        locks=tuple(float(x) for x in d.get("locks", ())), when=str(d.get("when", "")),
     )
 
 
@@ -265,6 +272,8 @@ def _potential(d: dict) -> PotentialSpec:
         minion_rules={k: dict(v) for k, v in (d.get("minion_rules") or {}).items()},
         ult_cost_scale=float(d.get("ult_cost_scale", 1.0)),
         excludes=_ids(d, "excludes"),
+        on_field={k: float(v) for k, v in (d.get("on_field") or {}).items()},
+        status_max=dict(d.get("status_max") or {}),
         note=d.get("note", ""),
     )
 
@@ -461,7 +470,8 @@ def resolve_potential(gd: GameData, kit: Kit, potential_id: int, level: int) -> 
         mark_tags=spec.mark_tags, extra_casts=spec.extra_casts, reset_cd=spec.reset_cd,
         cd_reduce=cd_reduce, procs=procs, add_charges=spec.add_charges, cd_scale=spec.cd_scale,
         minion_rules=minion_rules, cd_when=spec.cd_when, ult_cost_scale=spec.ult_cost_scale,
-        excludes=spec.excludes,
+        excludes=spec.excludes, on_field=spec.on_field,
+        status_max={k: int(value(gd, v, level, pot)) for k, v in spec.status_max.items()},
     )
 
 

@@ -217,6 +217,12 @@ class _Member:
     minions: dict = field(default_factory=dict)        # pool name -> MinionSpec (potential rules applied)
     resources: dict = field(default_factory=dict)      # resource name -> amount held now
     res_max: dict = field(default_factory=dict)        # resource name -> most that can be held
+    on_field: dict = field(default_factory=dict)       # support: action -> seconds on the battlefield (potentials applied)
+
+
+def _lock(a: ActionSpec, c: int) -> float:
+    """The lock of an action's c-th cast: `locks` cycles per cast (a skill whose every 3rd cast is longer), else `lock`."""
+    return a.locks[(c - 1) % len(a.locks)] if a.locks and c > 0 else a.lock
 
 
 def simulate(gd: GameData, team: TeamConfig, build: Build, emblems: bool = True,
@@ -402,6 +408,9 @@ def _setup_member(gd: GameData, team: TeamConfig, build: Build, i: int, emblems:
         return passes_gates(h, owned)
 
     actions = _member_actions(kit, resolved, keep)
+    for name, a in actions.items():
+        if a.when:
+            actions[name] = replace(a, when=_norm_event(a.when, i))
     if kit.ult_only_with and not set(kit.ult_only_with) & {x.char_id for x in team.members}:
         actions.pop("ult", None)
     m = _Member(
@@ -417,6 +426,7 @@ def _setup_member(gd: GameData, team: TeamConfig, build: Build, i: int, emblems:
                for p in [*kit.procs, *(p for rp in resolved for p in rp.procs)] if keep(p)],
     )
     m.res_max = dict(kit.resources)
+    m.on_field = {**kit.on_field, **{k: v for rp in resolved for k, v in rp.on_field.items()}}
     m.resources = {r: 0.0 for r in kit.resources}
     _check_procs(gd, m)
     _setup_cooldowns(gd, m, resolved)
@@ -522,7 +532,10 @@ def _add_member_mods(gd: GameData, m: _Member, resolved: list[ResolvedPotential]
     for tid in talent_keys:
         if tid not in kit.talents:
             sink.unknown.add(f"{gd.char_name(mc.char_id)} key talent {tid}: not in the kit spec, not modelled")
+    status_max = {k: v for rp in resolved for k, v in rp.status_max.items()}   # "increases max X stacks to N"
     for md in resolve_buffs(gd, kit, m.skill_levels, owned, kit_buffs(kit, talent_keys)):
+        if md.name in status_max and md.trigger:
+            md = md.with_(trigger=replace(md.trigger, max_stacks=max(md.trigger.max_stacks, status_max[md.name])))
         sink.add(md, i)
     for x in lines:
         if isinstance(x, Modifier):
@@ -560,6 +573,7 @@ class _Fight:
         n = len(members)
         self.gd, self.team, self.members, self.main, self.n = gd, team, members, members[0], n
         self.elements = sink.elements
+        self.classes = sink.classes
         self.roles = [m.role for m in team.members]
         self.unknown = sink.unknown
         self.uptime_default = sink.uptime_default
@@ -735,7 +749,7 @@ class _Fight:
             for mi in self.who(parts[2]):
                 last = self.last_cast.get((mi, act))
                 a = members[mi].actions.get(act)
-                if last is not None and a is not None and t - last <= a.lock + 1e-9:
+                if last is not None and a is not None and t - last <= _lock(a, members[mi].cast_count[act]) + 1e-9:
                     return 1
             return 0
         if kind == "cast_within":   # while:cast_within:<who>:<action>:<seconds>: cast that recently
@@ -757,8 +771,10 @@ class _Fight:
                            for md in self.by_event + self.scoped_const))
         if kind == "mark":   # while:mark:<element>: a Mark of that element is on the enemy
             return int(self.mark_up[int(parts[2])])
-        if kind == "squad":   # while:squad:<element>:<n>: at least n Trekkers of that element (EET) in the squad
-            return int(self.elements.count(int(parts[2])) >= int(parts[3]))
+        if kind == "squad":   # while:squad:<element>:<n>[:<class>]: at least n Trekkers of that element (and class)
+            el, want = int(parts[2]), int(parts[3])
+            cls = int(parts[4]) if len(parts) > 4 else None
+            return int(sum(e == el and (cls is None or c == cls) for e, c in zip(self.elements, self.classes)) >= want)
         if kind == "on_field":
             who = parts[2]
             idx = [i for i in range(self.n) if (who == "any" or (who == "support" and self.roles[i] == "support")
@@ -1109,7 +1125,7 @@ class _Fight:
                        and not fa.followup.event and fa.followup.after == name and c % fa.followup.every == 0), None)
             cancel = (a.dodge_at, a.dodge_duration) if a.dodge_at is not None else \
                 (fu.dodge_at, fu.dodge_duration) if fu else None
-        cut_at, lock = cancel if cancel else (math.inf, a.lock)
+        cut_at, lock = cancel if cancel else (math.inf, _lock(a, c))
         for h in a.hits:
             if h.cycle and (c - 1) % h.cycle[0] != h.cycle[1] - 1:
                 continue
@@ -1119,8 +1135,8 @@ class _Fight:
         self.start_cooldowns(m, name, a, t, lock, cut_at, from_cd)
         if name == "ult":
             m.energy = 0.0
-        if name in m.kit.on_field:
-            self.on_field_until[m.idx] = max(self.on_field_until[m.idx], t + m.kit.on_field[name])
+        if name in m.on_field:
+            self.on_field_until[m.idx] = max(self.on_field_until[m.idx], t + m.on_field[name])
         if m.idx == 0:
             self.main_after_cast(m, name, t, lock, cut_at if cancel else None, from_cd)
         self.emit(f"cast:{m.idx}:{name}", t)
@@ -1400,20 +1416,28 @@ class _Fight:
 
     # ---------------------------------------------------------------- the timeline
 
-    def _setup_autos(self):
-        auto = self.main.actions.get("auto")
-        self.auto_hits = []   # (offset within the string, HitSpec with count 1)
+    def _auto_string(self, auto: ActionSpec | None) -> tuple:
+        """(hits as (offset, HitSpec with count 1), dodge-cancel offset or None, length) of one auto string."""
+        hits = []
         if auto and auto.duration > 0:
             for h in auto.hits:
                 for k in range(h.count):
-                    self.auto_hits.append((h.offset + k * h.interval,
-                                           HitSpec(**{**h.__dict__, "count": 1, "offset": 0.0})))
-            self.auto_hits.sort(key=lambda x: x[0])
+                    hits.append((h.offset + k * h.interval, HitSpec(**{**h.__dict__, "count": 1, "offset": 0.0})))
+            hits.sort(key=lambda x: x[0])
         # Dodge-cancel (Nanoha): dodging at the end of each auto string shortens it, so the main dodges every string and
         # those dodges replace the periodic ones (user, 2026-11-04).
-        self.cancel_at = auto.dodge_at if (auto and auto.dodge_at is not None
-                                           and self.team.assumptions.get("dodge_cancel", True)) else None
-        self.auto_len = auto.dodge_duration if self.cancel_at is not None else (auto.duration if auto else 0.0)
+        cancel_at = auto.dodge_at if (auto and auto.dodge_at is not None
+                                      and self.team.assumptions.get("dodge_cancel", True)) else None
+        length = auto.dodge_duration if cancel_at is not None else (auto.duration if auto else 0.0)
+        return hits, cancel_at, length
+
+    def _setup_autos(self):
+        self.base_auto = self._auto_string(self.main.actions.get("auto"))
+        # Alternate strings (`auto_*` actions with `when`): the first whose condition holds as a string starts plays
+        # instead (Kaede's Blazing Variant while Searing Flame is up).
+        self.alt_autos = [(a.when, self._auto_string(a)) for name, a in sorted(self.main.actions.items())
+                          if name.startswith("auto_") and a.when and a.duration > 0]
+        self.auto_hits, self.cancel_at, self.auto_len = self.base_auto
 
     def set_dodges(self, extra: list):
         """Clock events: `timer:<s>` fires at 0, s, 2s, ... ("after the battle begins ... once every 20 s");
@@ -1536,6 +1560,9 @@ class _Fight:
         """The main's auto string, which restarts after every cast. ATK SPD runs the whole string faster, shots and
         reload (user-timed shots; the reload is a GUESS)."""
         speed = 1.0 + (self.stat_for(self.main.static, 0, (), t).get(ATK_SPD) if self.has_atk_spd else 0.0)
+        if self.alt_autos and self.auto_clock == 0.0:   # a string starts: pick which one plays
+            self.auto_hits, self.cancel_at, self.auto_len = next(
+                (s for when, s in self.alt_autos if self.condition(when, t)), self.base_auto)
         c0, c1 = self.auto_clock, self.auto_clock + self.dt * speed
         for off, h in self.auto_hits:
             if c0 - 1e-9 <= off < c1 - 1e-9:

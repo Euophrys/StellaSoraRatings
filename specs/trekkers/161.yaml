@@ -164,7 +164,7 @@ main:
       procs:
         - {event: "hit:self:crystal", hit: 161100007, chance: 0.8, offset: 0.133, tags: [leafia_auto, vector]}   # user: 4 frames after
       overrides:
-        - {index: 0, hit_tags: []}
+        - {index: 0, hit_tags: [], event: always}   # an Effect since the 2026-12 data (was a per-hit attribute)
     516108:   # Obsidian Field: targets in turret range take more Terra DMG, one stack per turret (GUESS)
       overrides:
         - {index: 0, event: "while:status:point", per_stack: true}

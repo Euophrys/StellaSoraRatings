@@ -1,0 +1,310 @@
+# Kaede (121) — Ignis Versatile. Hits scale with ATK (data).
+# Schema: specs/README.md. Every guessed number is marked GUESS.
+#
+# Timings are from the animation frame data (python -m ssr.inspect frames 121), except where marked user.
+# User, frame-timed (2026-12-04):
+#   support ult: cast 07,28 -> leaves 11,18 (3.67 s on the field). The ult's text is right (hits and counts).
+#   support skill with Ember Combo: cast 32,02 -> leaves 46,10 (14.27 s); the 16 s cooldown shows ~2 s left then,
+#   so it runs from the cast.
+# Crimson Slam cycles base, base, Blazing: each base bash gives 1 Emberheat, and Blazing (at 2) converts them
+# into Searing Flame. The Blazing bash gives no Emberheat (GUESS: the text ties Emberheat to the base bash).
+char_id: 121
+
+talents:   # key talents, unlocked by dupes (specs/README.md)
+  1210116:   # Dependable Sister (T1): Skill DMG -> target's Ignis DMG Taken, stacking
+    buffs:
+      - {effect: 12196111, event: "hit:self:skill_dmg", target: enemy,
+         duration: {ref: "BuffValue,NoLevel,12196111,Time,10K"}, max_stacks: {ref: "BuffValue,NoLevel,12196111,LaminatedNum,Fixed"}}
+  1210232:   # A Tipsy Midnight (T2): while the main has a shield, all of Kaede's DMG multipliers (main: her Blazing shield)
+    buffs:
+      - {attribute: 12196211, event: "while:status:kaede_shield"}
+  1210348:   # Meticulous Budgeting (T3): any Trekker inflicts Ignis Mark -> Ignis Trekkers' ATK
+    buffs:
+      - {effect: 12196311, event: "mark_applied:element2", target: "element:2", duration: {ref: "BuffValue,NoLevel,12196311,Time,10K"}}
+  1210464:   # Stay Prepared (T4): Ignis DMG vs elite or higher
+    buffs:
+      - {attribute: 12196411, event: always}
+  1210580:   # Thrifty Homemaking (T5): an Ignis Trekker's crit -> target's Ignis DMG Taken, stacking
+    buffs:
+      - {effect: 12196511, event: "damage:element2", every: 2, target: enemy,   # GUESS: every 2nd hit crits
+         duration: {ref: "BuffValue,NoLevel,12196511,Time,10K"}, max_stacks: {ref: "BuffValue,NoLevel,12196511,LaminatedNum,Fixed"}}
+
+main:
+  timing: frames   # animation frame data (python -m ssr.inspect frames 121), not checked in game
+  energy_per_second: 0.0
+  mark: {hit: 121000001}   # Flamebloom (its Ember Stamen lowers the enemy's ATK: no damage value)
+
+  actions:
+    auto:                          # Ember Barrage: strikes chained at each combo-window end
+      duration: 2.848
+      hits:
+        - {hit: 121100001, offset: 0.233}
+        - {hit: 121100002, offset: 0.367}
+        - {hit: 121100003, offset: 0.917}
+        - {hit: 121100004, offset: 1.697}
+
+    skill:                         # Crimson Slam (CD 4 s, data); every 3rd cast is Crimson Slam: Blazing
+      locks: [0.7, 0.7, 1.5]       # frames: base and Blazing clips' combo-window ends
+      hits:
+        - {hit: 0, offset: 0.0, tags: [blazing], cycle: [3, 3]}   # Emberheat -> Searing Flame
+        - {hit: 0, offset: 0.333, tags: [shield_up], cycle: [3, 3]}   # frames: Blazing's shield (the main gains a shield)
+        # base: shield bash (+ Crimson Cascade's extra instance)
+        - {hit: 121310001, offset: 0.333, tags: [bash, bash_base], triggers_mark: true, cycle: [3, 1]}
+        - {hit: 121310001, offset: 0.333, tags: [bash, bash_base], triggers_mark: true, cycle: [3, 2]}
+        - {hit: 121310001, offset: 0.5, tags: [bash], triggers_mark: true, cycle: [3, 1], requires: [512102]}
+        - {hit: 121310001, offset: 0.5, tags: [bash], triggers_mark: true, cycle: [3, 2], requires: [512102]}
+        # Blazing: bash, then Blazing Cleave (Crimson Flurry: the wider cleave's row; Blazing Echo: one more strike)
+        - {hit: 121310002, offset: 0.333, tags: [bash], triggers_mark: true, cycle: [3, 3]}
+        - {hit: 121310002, offset: 0.5, tags: [bash], triggers_mark: true, cycle: [3, 3], requires: [512102]}
+        - {hit: 121310003, offset: 1.167, tags: [cleave], cycle: [3, 3], excludes: [512103]}
+        - {hit: 121310301, offset: 1.167, tags: [cleave], cycle: [3, 3], requires: [512103]}
+        - {hit: 121310003, offset: 1.417, tags: [cleave], cycle: [3, 3], requires: [512104], excludes: [512103]}
+        - {hit: 121310301, offset: 1.417, tags: [cleave], cycle: [3, 3], requires_all: [512104, 512103]}
+
+    ult:                           # Wheelspin Wildfire: the shield is thrown at 0.817 (frames)
+      lock: 1.467                  # frames: combo-window end
+      hits:
+        - {hit: 121400001, offset: 1.017, tags: [ult]}   # the throw (speed 15, 3 units)
+        - {hit: 121400002, count: 16, offset: 1.317, interval: 0.5, tags: [ult]}   # every 0.5 s for 8 s (text); first tick GUESS
+        - {hit: 121400004, offset: 8.817, tags: [ult]}   # detonation at the shield's 8 s life (data)
+        - {hit: 121400003, count: 4, offset: 9.017, interval: 0, tags: [ult]}   # 4 Wheelblades (text); flight GUESS 0.2 s
+
+  buffs:
+    - {effect: 12100001, level: skill, name: emberheat, event: "hit:self:bash_base", reset_on: ["marker:self:blazing"],
+       duration: {ref: "BuffValue,NoLevel,12100001,Time,10K"}, max_stacks: {ref: "BuffValue,NoLevel,12100001,LaminatedNum,Fixed"}}
+    - {effect: 12101001, level: skill, name: searing_flame, event: "marker:self:blazing", duration: 8}   # Word 4059: 8 s (no BuffValue row)
+    - {name: kaede_shield, event: "marker:self:blazing", duration: {ref: "Shield,LevelUp,12100001,Time,10K"}}   # Blazing's shield
+
+  potentials:
+    512101:   # Crimson Cyclone (pink): each cast's bash fires a splitting bullet -> 2 Whirling Hexblades
+      add_hits:
+        skill:
+          - {hit: 121310101, offset: 0.433, tags: [cyclone]}   # frames: speed 35, accel -100: 3 units in 0.1 s
+          - {hit: 121310102, count: 2, offset: 0.783, interval: 0, tags: [hexblade]}   # split at the bullet's 0.25 s life; flight GUESS 0.2 s
+      note: "One bullet per cast (GUESS: Crimson Cascade's extra bash may fire another)."
+
+    512102:   # Crimson Cascade (pink): the extra bash instances are in the skill's hits
+      note: "Extra bash 0.167 s after the first (frames)."
+
+    512103:   # Crimson Flurry (pink): wider cleave (its own row, in the skill's hits); Blaze Brand stacks on the cleave
+      overrides:
+        - {index: 0, event: "hit:self:cleave", hit_tags: [cleave], duration: {param: Param4}, max_stacks: {param: Param5}, per_stack: true}
+      note: "Blaze Brand as a stacking DMG Multiplier on Kaede's cleaves (one target)."
+
+    512104:   # Blazing Echo (pink): one more cleave strike; Auto DMG on gaining Searing Flame
+      overrides:
+        - {index: 0, event: "marker:self:blazing"}
+
+    512105:   # Hexblade Tempering: an extra instance per Whirling Hexblade hit
+      procs:
+        - {event: "hit:self:hexblade", hit: 121310501, tags: [tempering]}
+
+    512106:   # Hexblade Resonance: Whirling Hexblade -> Ignis Trekkers' Skill DMG
+      overrides:
+        - {index: 0, event: "hit:self:hexblade", target: "element:2"}
+
+    512107:   # Emberheat Pursuit: during Searing Flame, a support's Skill DMG -> a Hexblade hit, ICD 1 s
+      procs:
+        - {event: "hit:support:skill_dmg", when: "while:status:searing_flame", hit: 121310701, icd: 1.0, tags: [hexblade]}
+
+    512108:   # Blazing Variant: Auto DMG; during Searing Flame the string is strike 1 -> Blazing Cleave (Normal_Attack_Sp_P08)
+      add_actions:
+        auto_searing:
+          when: "while:status:searing_flame"
+          duration: 1.712            # frames: strike 1's combo window 0.5 + the Sp clip's 1.212
+          hits:
+            - {hit: 121100001, offset: 0.233}
+            - {hit: 121100002, offset: 0.367}
+            - {hit: 121310003, offset: 0.864, tags: [cleave], excludes: [512103]}
+            - {hit: 121310301, offset: 0.864, tags: [cleave], requires: [512103]}
+            - {hit: 121310003, offset: 1.227, tags: [cleave], requires: [512104], excludes: [512103]}   # Blazing Echo's strike (in the clip)
+            - {hit: 121310301, offset: 1.227, tags: [cleave], requires_all: [512104, 512103]}
+      mark_tags: [cleave]
+      overrides:
+        - {index: 1, drop: true}   # Ember Stamen: lowers the enemy's ATK
+      note: "Every Blazing Cleave can trigger Ignis Mark with this (GUESS: the text's line reads as general)."
+
+    512109:   # Blazing Momentum: Blazing Cleave on an Ignis-Marked enemy
+      overrides:
+        - {index: 0, event: "hit:self:cleave&while:mark:2"}
+
+    512110:   # Forests Aflame: Auto DMG vs elite; Blazing Cleave DMG Multiplier
+      overrides:
+        - {index: 0, hit_tags: []}
+        - {index: 1, hit_tags: [cleave]}
+
+    512111:   # Sisterly Wish: all-Ignis squad: squad ATK, more for Versatile
+      overrides:
+        - {index: 0, event: "while:squad:2:3", target: team}
+        - {index: 1, event: "while:squad:2:3", target: "class:2"}
+      note: "Petal Bloom members count as Ignis in the text: not modelled (all-Ignis squads only)."
+
+    512112:   # Sisterly Composure: on dodge
+      overrides:
+        - {index: 0, event: "dodge:main"}
+
+    512113:   # Sisterly Guard: a shield on triggering Ignis Mark, once every 12 s (text)
+      procs:
+        - {event: "mark:self", hit: 0, icd: 12, tags: [shield_up]}
+      note: "A shield: no damage value (it still counts as the main gaining a shield)."
+
+    512141:   # Wheelspin: Unleashed: on ult cast
+      overrides:
+        - {index: 0, event: "cast:self:ult"}
+
+    512142:   # Wheelspin: Stillness: lowers the enemy's ATK
+      overrides:
+        - {index: 0, drop: true}
+
+    512143:   # Wheelspin: Blade Renewal: 4 Wheelblades every 2 s while the ult is out (8 s)
+      add_hits:
+        ult:
+          - {hit: 121430001, count: 4, offset: 3.017, interval: 0, tags: [ult]}   # GUESS: from the shield's throw, 0.2 s flight
+          - {hit: 121430001, count: 4, offset: 5.017, interval: 0, tags: [ult]}
+          - {hit: 121430001, count: 4, offset: 7.017, interval: 0, tags: [ult]}
+          - {hit: 121430001, count: 4, offset: 9.017, interval: 0, tags: [ult]}
+
+support:
+  timing: frames   # animation frame data; on_field user-timed
+  energy_per_second: 0.0
+  # skill without Ember Combo: Sup clip 0.8 + Crimson Lunge clip 3.2 + the ult's measured 1.3 s exit (GUESS)
+  on_field: {skill: 5.3, ult: 3.667}   # ult user-timed
+
+  talents:
+    1210232:   # A Tipsy Midnight (T2): the main has Sanctuary's shield
+      buffs:
+        - {attribute: 12196211, event: "while:status:sanctuary"}
+
+  actions:
+    skill:                         # Ember Sanctuary (CD 16 s, data): shield to the main, then Crimson Lunge
+      hits:
+        - {hit: 0, offset: 0.6, tags: [shield_up]}   # frames: Sanctuary's shield on the main
+        # Crimson Lunge (the Pierce clip after the 0.8 s Sup clip); Crimson Riposte's double-lunge clip instead
+        - {hit: 121320002, offset: 1.156, tags: [lunge, lunge_cast], excludes: [512128]}
+        - {hit: 121320002, offset: 1.333, tags: [lunge], requires: [512124], excludes: [512128]}   # Scarlet Weave
+        - {hit: 121320002, offset: 1.067, tags: [lunge, lunge_cast], requires: [512128]}
+        - {hit: 121320002, offset: 1.383, tags: [lunge, lunge_cast], requires: [512128]}
+        - {hit: 121320002, offset: 1.2, tags: [lunge], requires_all: [512128, 512124]}
+        - {hit: 121320002, offset: 1.517, tags: [lunge], requires_all: [512128, 512124]}
+        # Spark Wheel every 1.5 s during Sanctuary (12 s): 8 wheels. First GUESS 1.5 s after Sanctuary (0.6), +0.15 s flight
+        - {hit: 121320001, count: 8, offset: 2.25, interval: 1.5, tags: [spark], applies_mark: true, excludes: [512121]}
+        # Wheelspin Unending: the wheel hits, then its area hits 3 times
+        - {hit: 121320101, count: 8, offset: 2.25, interval: 1.5, tags: [spark], applies_mark: true, requires: [512121]}
+        - {hit: 121320101, count: 8, offset: 2.25, interval: 1.5, tags: [spark], requires: [512121]}
+        - {hit: 121320101, count: 8, offset: 2.25, interval: 1.5, tags: [spark], requires: [512121]}
+        - {hit: 121320101, count: 8, offset: 2.25, interval: 1.5, tags: [spark], requires: [512121]}
+
+    ult:                           # Wheelspin Wildfire (as the main's)
+      hits:
+        - {hit: 121400001, offset: 1.017, tags: [ult]}
+        - {hit: 121400002, count: 16, offset: 1.317, interval: 0.5, tags: [ult]}
+        - {hit: 121400004, offset: 8.817, tags: [ult]}
+        - {hit: 121400003, count: 4, offset: 9.017, interval: 0, tags: [ult]}
+
+  buffs:
+    - {name: sanctuary, event: "cast:self:skill", duration: {ref: "BuffValue,NoLevel,12100101,Time,10K"}}   # on the main (its DMG cut and shield: no damage value)
+    - {effect: 12121001, name: whirlblade, event: "marker:self:wb_gain",
+       duration: {ref: "BuffValue,NoLevel,12121001,Time,10K"}, max_stacks: {ref: "BuffValue,NoLevel,12121001,LaminatedNum,Fixed"}}
+
+  potentials:
+    512121:   # Wheelspin Unending (pink): enhanced wheels (hits above); a crit wheel / Hexblade -> Whirlblade, 1 per 0.75 s
+      procs:
+        - {event: "hit:self:spark|hit:self:hexblade", when: "while:status:sanctuary", hit: 0, every: 2, icd: 0.75, tags: [wb_gain]}   # GUESS: every 2nd hit crits
+      note: "Whirlblade on crits: modelled as every 2nd Spark Wheel / Hexblade hit (GUESS ~50% crit)."
+
+    512122:   # Whirling Surge (pink): Whirlblade every second during Sanctuary; each gain fires a Hexblade from the main
+      add_hits:
+        skill: [{hit: 0, count: 12, offset: 1.6, interval: 1.0, tags: [wb_gain]}]   # frames: from the buff at 0.6 ("every second"); GUESS: for Sanctuary's 12 s
+      procs:
+        - {event: "marker:self:wb_gain", when: "while:status:sanctuary", hit: 121322201, offset: 0.2, tags: [hexblade], applies_mark: true}   # flight GUESS
+      note: "Gains continue at the stack cap (GUESS), so each second fires a Hexblade."
+
+    512123:   # Ember Combo (pink): Kaede stays and alternates her auto's 1st strike and Crimson Lunge
+      on_field: {skill: 14.267}    # user-timed
+      add_hits:
+        skill:
+          # GUESS: each clip chained at its combo-window end (1.0 s each): autos from 1.8, Lunges from 2.8, 2 s apart
+          - {hit: 121110001, count: 7, offset: 2.033, interval: 2.0, tags: [combo]}
+          - {hit: 121110002, count: 7, offset: 2.167, interval: 2.0, tags: [combo]}
+          - {hit: 121320002, count: 6, offset: 3.156, interval: 2.0, tags: [lunge, lunge_cast, combo], excludes: [512128]}
+          - {hit: 121320002, count: 6, offset: 3.333, interval: 2.0, tags: [lunge, combo], requires: [512124], excludes: [512128]}
+          - {hit: 121320002, count: 6, offset: 3.067, interval: 2.0, tags: [lunge, lunge_cast, combo], requires: [512128]}
+          - {hit: 121320002, count: 6, offset: 3.383, interval: 2.0, tags: [lunge, lunge_cast, combo], requires: [512128]}
+          - {hit: 121320002, count: 6, offset: 3.2, interval: 2.0, tags: [lunge, combo], requires_all: [512128, 512124]}
+          - {hit: 121320002, count: 6, offset: 3.517, interval: 2.0, tags: [lunge, combo], requires_all: [512128, 512124]}
+      overrides:
+        - {index: 0, event: "hit:self:lunge_cast"}
+      note: "7 autos and 6 more Lunges in 14.27 s on the field (GUESS: clips chained at their combo windows)."
+
+    512124:   # Scarlet Weave (pink): an extra Lunge per Lunge (hits above); Lunge Crit Rate
+      overrides:
+        - {index: 0, hit_tags: [lunge]}
+
+    512125:   # Hexblade Overflow: max Whirlblade 16; at 10+, one more Hexblade per gain; Hexblades -> enemy Ignis DMG Taken
+      status_max: {whirlblade: {param: Param1}}
+      procs:
+        - {event: "marker:self:wb_gain", when: "while:status:whirlblade>=10&while:status:sanctuary", hit: 121322201, offset: 0.25,
+           tags: [hexblade], applies_mark: true, requires: [512122]}
+      overrides:
+        - {index: 0, event: "hit:self:hexblade", target: enemy}
+
+    512126:   # Amplified Spin: Whirlblade -> wheel / Hexblade Skill Crit Rate; at 10 stacks Hexblades -> enemy Ignis DMG Taken
+      overrides:
+        - {index: 0, event: "hit:self:hexblade&while:status:whirlblade>=10", target: enemy}
+        - {index: 1, event: "while:status:whirlblade", hit_tags: [spark, hexblade]}
+
+    512127:   # Whirl Resonance: at 10 Whirlblade -> Kaede's ATK; off the field, the main's Ignis Mark -> squad Skill Crit Rate
+      overrides:
+        - {index: 0, event: "marker:self:wb_gain&while:status:whirlblade>=10"}
+        - {index: 1, event: "mark:main&while:not:on_field:self", target: team}
+      note: "Any Mark the main triggers counts as generating Conflagration (GUESS)."
+
+    512128:   # Crimson Riposte: Lunge cast twice (hits above); Lunge Crit DMG; Lunge -> enemy Ignis DMG Taken
+      overrides:
+        - {index: 0, event: "hit:self:lunge", target: enemy}
+        - {index: 1, hit_tags: [lunge]}
+      note: "Every Lunge is doubled (GUESS: the main triggers an Ignis Mark within 15 s before each)."
+
+    512129:   # Radiant Burst: with an Ignis Vanguard in the squad, each Lunge cast -> squad ATK
+      overrides:
+        - {index: 0, event: "hit:self:lunge_cast&while:squad:2:1:1", target: team}
+      note: "Needs an Ignis Vanguard (Petal Bloom members not modelled)."
+
+    512130:   # Frontline Rally: on the field, the main's Auto crits -> Kaede's Auto DMG; her Auto DMG -> enemy Ignis DMG Taken
+      overrides:
+        - {index: 0, event: "hit:main:auto_dmg&while:on_field:self", every: 2}   # GUESS: every 2nd hit crits
+        - {index: 1, event: "hit:self:auto_dmg&while:on_field:self", target: enemy}
+
+    512131:   # Sisterly Encouragement: all-Ignis squad: squad Crit DMG; Versatile and Support Crit Rate
+      overrides:
+        - {index: 0, event: "while:squad:2:3", target: team}
+        - index: 1
+          event: "while:squad:2:3"
+          copies:
+            - {target: "class:2"}
+            - {target: "class:3"}
+
+    512132:   # Sisterly Sanctuary: a shield when the main is hit, once every 12 s (text)
+      procs:
+        - {event: "hit_taken:main", hit: 0, icd: 12, tags: [shield_up]}
+      note: "A shield: no damage value (it still counts as the main gaining a shield)."
+
+    512133:   # Maplewoods Aflame: any Ignis Mark trigger -> Kaede's ATK, stacking
+      overrides:
+        - {index: 0, event: "mark:element2"}
+
+    512141:   # Wheelspin: Unleashed
+      overrides:
+        - {index: 0, event: "cast:self:ult"}
+
+    512142:   # Wheelspin: Stillness
+      overrides:
+        - {index: 0, drop: true}
+
+    512143:   # Wheelspin: Blade Renewal
+      add_hits:
+        ult:
+          - {hit: 121430001, count: 4, offset: 3.017, interval: 0, tags: [ult]}
+          - {hit: 121430001, count: 4, offset: 5.017, interval: 0, tags: [ult]}
+          - {hit: 121430001, count: 4, offset: 7.017, interval: 0, tags: [ult]}
+          - {hit: 121430001, count: 4, offset: 9.017, interval: 0, tags: [ult]}
