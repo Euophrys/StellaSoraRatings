@@ -119,3 +119,22 @@ def test_crimson_riposte_is_armed_by_the_mains_marks(gd, support_team):
     r = simulate(gd, team, Build().with_potential(KAEDE, 512128, 6))
     assert 0 < r.status_time["riposte"] < 100
     assert _gain(gd, team, 512128) > 0.1
+
+
+def test_a_doubled_lunge_leaves_one_slash(gd, support_team, monkeypatch):
+    # User, frame-timed: after a Crimson Riposte double, the next slash pair is a single slash (the following Lunge
+    # keeps its beat). Without Riposte every slash slot plays both strikes.
+    import ssr.sim as sim_module
+    from collections import Counter
+    seen = Counter()
+    monkeypatch.setattr(sim_module, "hit_damage", lambda hd, *a, **kw: seen.update([hd.id]) or 1.0)
+    team = with_pinks(support_team, 1, [SURGE, EMBER_COMBO])
+    simulate(gd, team, Build())
+    plain = dict(seen)
+    assert plain[121110001] > 0 and plain[121110001] - plain[121110002] <= 1   # one can fall past the fight's end
+    seen.clear()
+    simulate(gd, team, Build().with_potential(KAEDE, 512128, 6))
+    doubled = seen[121320002] - plain[121320002]   # the extra Lunges
+    assert doubled > 0
+    assert plain[121110001] - seen[121110001] <= 1   # the single slash plays later, so it can fall past the end
+    assert 0 < plain[121110002] - seen[121110002] <= doubled + 1

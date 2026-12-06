@@ -13,6 +13,11 @@
 #   Ember Combo: stab, slash, slash, repeating, ending on the 7th stab. Support skill without it: a little over 2 s.
 #   Every Blazing Cleave can trigger Ignis Mark (the mark ICD allowing). Whirlblade gains from both pinks each fire a
 #   Hexblade, also at the stack cap. Cyclone + Cascade: two bullets (a V) and four Hexblades per cast.
+# User, frame-timed (2026-12-06), support skill with Ember Combo + Scarlet Weave, from the cast:
+#   Spark Wheels +0.833, +2.367, +3.9 (every 1.533 s). Lunge +1.2/+1.4, slashes +2.133/+2.267, Lunge +3.067/+3.267,
+#   slashes +4.0/+4.133, Lunge +5.033: a Lunge every 1.933 s, the slash pair 0.944 / 1.078 s after it.
+#   Doubled (cast after a Mark trigger): Lunge hits +1.133 +1.267 +1.433 +1.567, then ONE slash at +2.633, and the
+#   next Lunge on the same beat (+3.067, not doubled). A later Mark trigger doubles the next Lunge again.
 # Crimson Slam cycles base, base, Blazing: each base bash gives 1 Emberheat, and Blazing (at 2) converts them
 # into Searing Flame. The Blazing bash gives no Emberheat (user: every 3rd).
 char_id: 121
@@ -189,13 +194,13 @@ support:
         # Crimson Lunge (the Pierce clip after the 0.8 s Sup clip); Crimson Riposte's second Lunge is a proc
         - {hit: 121320002, offset: 1.156, tags: [lunge, lunge_cast]}
         - {hit: 121320002, offset: 1.333, tags: [lunge], requires: [512124]}   # Scarlet Weave
-        # Spark Wheel every 1.5 s during Sanctuary (12 s): 8 wheels. First GUESS 1.5 s after Sanctuary (0.6), +0.15 s flight
-        - {hit: 121320001, count: 8, offset: 2.25, interval: 1.5, tags: [spark], applies_mark: true, excludes: [512121]}
-        # Wheelspin Unending: the wheel hits, then its area hits 3 times
-        - {hit: 121320101, count: 8, offset: 2.25, interval: 1.5, tags: [spark], applies_mark: true, requires: [512121]}
-        - {hit: 121320101, count: 8, offset: 2.25, interval: 1.5, tags: [spark], requires: [512121]}
-        - {hit: 121320101, count: 8, offset: 2.25, interval: 1.5, tags: [spark], requires: [512121]}
-        - {hit: 121320101, count: 8, offset: 2.25, interval: 1.5, tags: [spark], requires: [512121]}
+        # Spark Wheels during Sanctuary (12 s from 0.6), user-timed: +0.833, then every 1.533 s: 8 fit
+        - {hit: 121320001, count: 8, offset: 0.833, interval: 1.533, tags: [spark], applies_mark: true, excludes: [512121]}
+        # Wheelspin Unending: the wheel hits, then its area hits 3 times (timing as the plain wheels, GUESS)
+        - {hit: 121320101, count: 8, offset: 0.833, interval: 1.533, tags: [spark], applies_mark: true, requires: [512121]}
+        - {hit: 121320101, count: 8, offset: 0.833, interval: 1.533, tags: [spark], requires: [512121]}
+        - {hit: 121320101, count: 8, offset: 0.833, interval: 1.533, tags: [spark], requires: [512121]}
+        - {hit: 121320101, count: 8, offset: 0.833, interval: 1.533, tags: [spark], requires: [512121]}
 
     ult:                           # Wheelspin Wildfire: hits as the main's (user-timed there)
       hits:
@@ -208,6 +213,8 @@ support:
     - {name: sanctuary, event: "cast:self:skill", duration: {ref: "BuffValue,NoLevel,12100101,Time,10K"}}   # on the main (its DMG cut and shield: no damage value)
     # Crimson Riposte: armed by the main's Mark trigger for 15 s (text), spent by the second Lunge
     - {name: riposte, event: "mark:main", duration: 15, max_stacks: 1, reset_on: ["hit:self:riposte_lunge"], requires: [512128]}
+    # a doubled Lunge eats into the slash pair after it (user): covers the next slash slot (0.944 s after the Lunge), not the one after
+    - {name: riposte_spent, event: "hit:self:riposte_lunge", duration: 1.0, max_stacks: 1, requires: [512128]}
     - {effect: 12121001, name: whirlblade, event: "marker:self:wb_gain",
        duration: {ref: "BuffValue,NoLevel,12121001,Time,10K"}, max_stacks: {ref: "BuffValue,NoLevel,12121001,LaminatedNum,Fixed"}}
 
@@ -227,15 +234,20 @@ support:
       on_field: {skill: 14.267}    # user-timed
       add_hits:
         skill:
-          # user: stab, slash, slash, repeating, ending on the 7th stab. Spacing GUESS: clips chained at their combo
-          # windows (1.0 s each), autos from 1.8, Lunges from 2.8, 2 s apart
-          - {hit: 121110001, count: 6, offset: 2.033, interval: 2.0, tags: [combo]}
-          - {hit: 121110002, count: 6, offset: 2.167, interval: 2.0, tags: [combo]}
-          - {hit: 121320002, count: 6, offset: 3.156, interval: 2.0, tags: [lunge, lunge_cast, combo]}
-          - {hit: 121320002, count: 6, offset: 3.333, interval: 2.0, tags: [lunge, combo], requires: [512124]}
+          # user, frame-timed: stab, slash, slash, repeating, ending on the 7th stab. A Lunge every 1.933 s from the
+          # skill's own (1.156); a slash slot 0.944 s after each of the first 6 (the procs below play it)
+          - {hit: 0, count: 6, offset: 2.1, interval: 1.933, tags: [combo_slash]}
+          - {hit: 121320002, count: 6, offset: 3.089, interval: 1.933, tags: [lunge, lunge_cast, combo]}
+          - {hit: 121320002, count: 6, offset: 3.266, interval: 1.933, tags: [lunge, combo], requires: [512124]}
+      procs:
+        # the slash pair; after a doubled Lunge (Crimson Riposte) only one slash, 0.556 s later (user). Which of the
+        # two strikes it is: GUESS (the first; 110% vs 120%)
+        - {event: "marker:self:combo_slash", when: "while:not:status:riposte_spent", hit: 121110001, tags: [combo]}
+        - {event: "marker:self:combo_slash", when: "while:not:status:riposte_spent", hit: 121110002, offset: 0.133, tags: [combo]}
+        - {event: "marker:self:combo_slash", when: "while:status:riposte_spent", hit: 121110001, offset: 0.556, tags: [combo]}
       overrides:
         - {index: 0, event: "hit:self:lunge_cast|hit:self:riposte_lunge"}
-      note: "7 Lunges with 6 slash pairs between them in 14.27 s on the field (user)."
+      note: "7 Lunges 1.933 s apart with 6 slash pairs between them in 14.27 s on the field (user-timed). A doubled Lunge leaves one slash."
 
     512124:   # Scarlet Weave (pink): an extra Lunge per Lunge (hits above); Lunge Crit Rate
       overrides:
