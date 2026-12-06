@@ -113,3 +113,19 @@ def test_owned_potential_line_applies(gd, afc):
         simulate(gd, team, Build({(103, p): 3})).total)
     assert simulate(gd, owned, Build({(103, p): 1}), emblems=False).total == pytest.approx(
         simulate(gd, team, Build({(103, p): 1})).total)
+
+
+def test_support_auto_level_counts_when_the_kit_has_auto_hits(gd):
+    """Kaede's Ember Combo strikes (and Freesia's Berserk string) level from the auto slot, even as a support."""
+    from ssr.emblems import EmblemSkillLevel, uses_auto_level
+    team = load_team(gd, TEAMS / "amber_kaede_flora.yaml")
+    kaede, flora = team.members[1], team.members[2]
+    assert uses_auto_level(gd, kaede.kit) and not uses_auto_level(gd, flora.kit)
+    auto = EmblemSkillLevel("Auto Attack Level Up", "auto", 3)
+    assert line_relevant(auto, 2, "support", uses_auto_level(gd, kaede.kit))
+    assert not line_relevant(auto, 2, "support", uses_auto_level(gd, flora.kit))
+    members = list(team.members)
+    members[1] = replace(kaede, pinks=(512123, *kaede.pinks[1:]))   # Ember Combo
+    team = replace(team, members=members)
+    base = simulate(gd, team, Build())
+    assert simulate(gd, team, Build(), extra=[(1, auto)]).total > base.total

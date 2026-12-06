@@ -21,7 +21,7 @@ import time
 from dataclasses import dataclass, field
 
 from .data import GameData
-from .emblems import SLOT_LEVEL, emblem_options, line_relevant
+from .emblems import SLOT_LEVEL, emblem_options, line_relevant, uses_auto_level
 from .game import char_element, levelled_potentials
 from .parallel import simulate_many
 from .sim import simulate
@@ -141,9 +141,10 @@ def greedy_emblems(gd: GameData, team: TeamConfig, build: Build, tier: str = "pu
     for i in members:
         m = team.members[i]
         element = char_element(gd, m.char_id)
+        sup_auto = uses_auto_level(gd, m.kit)
         for o in emblem_options(gd, m.char_id):
             tiers = [t for t in o.tiers if COLOUR_RANK.get(t.colour, 0) <= want]
-            if tiers and line_relevant(tiers[-1].line, element, m.role):
+            if tiers and line_relevant(tiers[-1].line, element, m.role, sup_auto):
                 opts[(i, o.name)] = (o, tiers[-1])
     slots = {i: {1: [], 2: [], 3: []} for i in members}
 

@@ -9,7 +9,7 @@ from .game import available_discs, char_element, potential_pools
 from .kit import resolve_potential
 from .parallel import simulate_many
 from .sim import SimResult, simulate
-from .emblems import line_relevant
+from .emblems import line_relevant, uses_auto_level
 from .stats import DEF, ELEM_PEN_BASE
 from .team import FILLER, Build, EmblemLine, EmblemSkillLevel, TeamConfig, emblem_lines
 
@@ -87,7 +87,8 @@ def rate_emblems(gd: GameData, team: TeamConfig, build: Build, members: list[int
         if members is not None and i not in members:
             continue
         element = char_element(gd, m.char_id)
-        todo += [(i, line) for line in lines if line_relevant(line, element, m.role)]
+        sup_auto = uses_auto_level(gd, m.kit)
+        todo += [(i, line) for line in lines if line_relevant(line, element, m.role, sup_auto)]
     calls = [dict(build=build, emblems=False)]
     for i, line in todo:
         calls += [dict(build=build, emblems=False, extra=[(i, line)] * k) for k in ((1, 2) if second_line(line) else (1,))]

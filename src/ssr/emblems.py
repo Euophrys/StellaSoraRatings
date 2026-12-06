@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .data import GameData
-from .game import char_element
+from .game import _LEVEL_SLOT, char_element, hit
 from .stats import ELEM_DMG_BASE, ELEM_IGNORE_RES_BASE, ELEM_PEN_BASE, ELEM_RES_BASE, ELEM_TAKEN_BASE, stat_name
 
 RARITY_COLOUR: dict[int, str] = {4: "green", 3: "blue", 2: "yellow", 1: "purple"}
@@ -183,9 +183,39 @@ def _potential_in_role(potential_id: int, role: str) -> bool:
     return idx <= 20 if role == "main" else idx > 20
 
 
-def line_relevant(line, element: int, role: str) -> bool:
+def uses_auto_level(gd: GameData, kit) -> bool:
+    """Does any hit or buff in this kit (base, potentials, minions) take its level from the auto slot?
+
+    A support has no auto string, but some of its hits are auto strikes (Kaede's Ember Combo), which the
+    Auto Attack Level line raises. Hits read HitDamage.levelTypeData as `game.hit_level` does."""
+    hits = []   # (HitSpec, action name or "" for procs)
+    for name, a in kit.actions.items():
+        hits += [(h, name) for h in a.hits]
+    hits += [(h, "") for h in kit.procs]
+    for mn in kit.minions.values():
+        hits += [(h, "") for h in (*mn.attacks, *mn.reactions)]
+    for p in kit.potentials.values():
+        for name, hs in (*p.add_hits.items(), *p.replace_hits.items()):
+            hits += [(h, name) for h in hs]
+        for name, a in p.add_actions.items():
+            hits += [(h, name) for h in a.hits]
+        hits += [(h, "") for h in p.procs]
+    for h, action in hits:
+        if not h.hit_id:
+            continue
+        hd = hit(gd, h.hit_id)
+        if hd.level_type == 3 and _LEVEL_SLOT.get(hd.level_data) == "auto":
+            return True
+        if hd.level_type is None and action.startswith("auto"):
+            return True
+    return any(b.level == "auto" for b in kit.buffs) or any(
+        b.level == "auto" for t in kit.talents.values() for b in t.buffs)
+
+
+def line_relevant(line, element: int, role: str, support_auto: bool = False) -> bool:
+    """`support_auto`: the support's kit has hits leveled by Auto Attack Level (`uses_auto_level`)."""
     if isinstance(line, EmblemSkillLevel):
-        return line.applies_to(role) and not (role == "support" and line.slot == "auto")
+        return line.applies_to(role) and not (role == "support" and line.slot == "auto" and not support_auto)
     if isinstance(line, EmblemPotentialLevel):
         return _potential_in_role(line.potential_id, role)
     if isinstance(line, EmblemChargeEfficiency):

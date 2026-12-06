@@ -11,7 +11,7 @@ from typing import Callable
 from .builds import PinkBuildRow, pink_pairs, score_pinks
 from .compare import greedy_build
 from .data import GameData
-from .emblems import emblem_options, line_relevant
+from .emblems import emblem_options, line_relevant, uses_auto_level
 from .game import available_discs, char_element, levelled_potentials
 from .parallel import simulate_many
 from .rate import gain, rate_discs
@@ -90,7 +90,8 @@ def emblem_table(gd: GameData, team: TeamConfig, build: Build, member: int,
     m = team.members[member]
     element = char_element(gd, m.char_id)
     opts = emblem_options(gd, m.char_id)
-    relevant = {o.name: line_relevant(o.tiers[0].line, element, m.role) for o in opts}
+    sup_auto = uses_auto_level(gd, m.kit)
+    relevant = {o.name: line_relevant(o.tiers[0].line, element, m.role, sup_auto) for o in opts}
     step = _tick(progress, "emblems", 1 + sum(len(o.tiers) * len(o.slots) for o in opts if relevant[o.name]))
     calls = [dict(build=build)]
     for o in opts:
