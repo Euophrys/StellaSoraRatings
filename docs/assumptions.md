@@ -51,6 +51,8 @@ What the model still guesses, assumes or can't model. Anything the user has sinc
 - **Fervent Combat:** the +20 Energy per Frenzy removal isn't modelled (undervalues it).
 - **The Count's Majesty:** a main Mark clears all Resistance stacks instead of one, so mains that trigger Marks less than once per 5 s are treated too kindly.
 - **Armor-Piercing Wedge (GUESS):** the "+60% with a support on the battlefield" scales the squad DEF PEN of 50 (to 80), rather than being 60% Ignore DEF.
+- **Sinbane Bulwark (Hazana 2026-12):** "the main has a Shield" counts only the shields the specs track as statuses on the main: Kaede's Blazing and Sanctuary, Teresa's Surging Shield, Summer Afternoon Rain, Those with Ambition. Other shields in the data aren't tracked (Tilia, Firefly, Ann, Donna, Minova, Mistique, Sparkla, Chixia, Cosette, Otoha, Caramel, Nazuna, Snowish Laru, Suntide Willow, Kaede's Sisterly Guard / Sanctuary), so teams relying on those are undervalued. Shields last their full duration (boss hits breaking them aren't modelled).
+- **Fused Wick Rupture (Evernight Emberflies 2026-12):** "deals DMG" is every landed hit (`damage:main` / `damage:support`).
 - **Not modelled:** Momentum (VUL per player minion on the field) and Stormy Zeal's trigger (Wind Puffs are the boss's adds), which uses the assumed `unknown_trigger_uptime`. Boss DMG boosts and the squad's DMG Taken are defensive.
 
 ## Emblems

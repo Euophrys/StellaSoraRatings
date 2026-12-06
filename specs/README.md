@@ -115,7 +115,7 @@ buffs:
     target: self # self | main | team | enemy
 ```
 
-A buff without `effect` or `attribute` is a **pure status**: no stat, only stacks other rules can count (e.g. minions out: `{name: dragon, event: "marker:self:dragon_up", duration: 7.067, max_stacks: 4}`). `while:status:a+b` counts several statuses together, and `while:status:a>=N` is only active (and only counts) at N stacks or more; both also work in proc `when`.
+A buff without `effect` or `attribute` is a **pure status**: no stat, only stacks other rules can count (e.g. minions out: `{name: dragon, event: "marker:self:dragon_up", duration: 7.067, max_stacks: 4}`). `while:status:a+b` counts several statuses together, and `while:status:a>=N` is only active (and only counts) at N stacks or more. `while:status:a+b:6` stays on for 6 s after the statuses end ("while the main has a Shield and for 6 s after it's removed"; minion pools don't linger). All of these also work in proc `when`.
 
 Buffs also take `name` (makes a status other rules can test with `while:status:<name>`; names are fight-wide, so several buffs or members giving one status share it, and it holds the most stacks any of them gives: give a status of your own a name no other kit uses), `max_stacks`, `add` (stacks added per event, e.g. 3 butterflies per cast), `every` (activate on every Nth event), `icd` (seconds between activations), `reset_on` (list of events that clear the stacks), `minions` (also reaches the owner's minions), and `requires` / `excludes` / `requires_all` (potential ids). `event: always` makes a buff always on: "vs elite or higher" is always on, as every enemy preset is a boss.
 

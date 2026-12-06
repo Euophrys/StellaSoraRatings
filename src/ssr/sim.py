@@ -716,9 +716,10 @@ class _Fight:
 
     # ---------------------------------------------------------------- statuses and conditions
 
-    def status_stacks(self, name: str, t: float) -> int:
+    def status_stacks(self, name: str, t: float, linger: float = 0.0) -> int:
         """Stacks of a status; "a+b" sums several statuses, "a>=N" is 0 below N stacks.
-        A minion pool's name counts its minions out."""
+        A minion pool's name counts its minions out. `linger` keeps a status's stacks counted that many seconds
+        after they expire (minion pools don't linger)."""
         parsed = self.status_parsed.get(name)
         if parsed is None:
             names, _, least = name.partition(">=")
@@ -728,7 +729,7 @@ class _Fight:
         k = 0
         for mds, pool in parsed[0]:
             if mds:
-                k += max(sum(1 for x in md.stacks if x > t) if md.stacks else 0 for md in mds)
+                k += max(sum(1 for x in md.stacks if x + linger > t) if md.stacks else 0 for md in mds)
             if pool is not None:
                 k += sum(len(v) for (mi, p), v in self.alive.items() if p == pool)
         return k if k >= parsed[1] else 0
@@ -751,8 +752,8 @@ class _Fight:
         members = self.members
         if kind == "not":   # while:not:<condition>: active exactly when the condition isn't
             return int(not self.condition("while:" + ":".join(parts[2:]), t))
-        if kind == "status":
-            return self.status_stacks(parts[2], t)
+        if kind == "status":   # while:status:<names>[:<seconds>]: also for that long after the status ends
+            return self.status_stacks(parts[2], t, float(parts[3]) if len(parts) > 3 else 0.0)
         if kind == "resource":   # while:resource:<member>:<name>>=N (or >N): that member holds that much
             name, op, want = re.split("(>=?)", parts[3])
             for mi in self.who(parts[2]):

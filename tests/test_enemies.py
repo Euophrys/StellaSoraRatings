@@ -31,8 +31,8 @@ TEAMS = Path(__file__).parent / "fixtures"   # frozen copies of team files: neve
 
 def test_preset_names():
     names = preset_names()
-    assert names[:3] == ["generic", "count_of_the_duloos", "lithe_beauty"]   # then older seasons, newest first
-    assert names[3:5] == ["abyssal_sea_sovereign_2026_10", "furious_stomper_crab_2026_10"]
+    assert names[:3] == ["generic", "evernight_emberflies_2026_12", "hazana_2026_12"]   # newest season first
+    assert names[3:5] == ["count_of_the_duloos", "lithe_beauty"]
     assert names[-1] == "lithe_beauty_2025_10" and len(names) == len(set(names))
 
 
@@ -109,3 +109,18 @@ def test_unknown_preset(gd):
 def test_preset_must_be_a_listed_name(gd, name):
     with pytest.raises(KeyError, match="unknown enemy preset"):
         enemy_from_doc(gd, {"preset": name})
+
+
+def test_hazana_2026_12_preset(gd):
+    e = enemy_from_doc(gd, {"preset": "hazana_2026_12"})   # Sinbane Bulwark: Skill DMG Taken while the main is shielded
+    assert e.res_by_element[2] == 250 and e.res_by_element[5] == 250 and e.res_by_element[6] == 2000
+    (m,) = e.ability
+    assert m.stat == 61 and m.value == pytest.approx(0.5) and m.target == "enemy"
+    assert m.trigger.event.startswith("while:status:kaede_shield+") and m.trigger.event.endswith(":6")
+
+
+def test_evernight_emberflies_2026_12_preset(gd):
+    e = enemy_from_doc(gd, {"preset": "evernight_emberflies_2026_12"})   # Fused Wick Rupture
+    assert e.res_by_element[3] == 250 and e.res_by_element[4] == 250 and e.res_by_element[1] == 2000
+    got = sorted((m.stat, round(m.value, 4), m.trigger.event, m.trigger.duration, m.trigger.max_stacks) for m in e.ability)
+    assert got == [(60, 0.12, "damage:support", 10.0, 3), (61, 0.12, "damage:main", 10.0, 3)]

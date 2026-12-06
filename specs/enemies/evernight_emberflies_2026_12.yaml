@@ -1,0 +1,10 @@
+# Boss Blitz, ScoreBossControl 14 (2026-12-01..2027-01-01), ScoreBossLevel 31.
+label: "Evernight Emberflies (Boss Blitz 2026-12, Aqua)"
+season: "2026-12"
+monster: 6310300 # data: resilience, break time, DEF, RES per element
+fight_length: 180
+ability: # ScoreBossAbility 100028 "Fused Wick Rupture"
+  # The main deals DMG: Skill DMG Taken up; a support deals DMG: Auto ATK DMG Taken up (data subtype 53 on both;
+  # the text names the types). Each stacks up to its LaminatedNum, timers refreshed per stack.
+  - { stat: 61, value: { ref: "EffectValue,NoLevel,631030010,EffectTypeParam1,HdPct" }, target: enemy, event: "damage:main", duration: { ref: "BuffValue,NoLevel,631030010,Time,10K" }, max_stacks: { ref: "BuffValue,NoLevel,631030010,LaminatedNum,Fixed" } }
+  - { stat: 60, value: { ref: "EffectValue,NoLevel,631030020,EffectTypeParam1,HdPct" }, target: enemy, event: "damage:support", duration: { ref: "BuffValue,NoLevel,631030020,Time,10K" }, max_stacks: { ref: "BuffValue,NoLevel,631030020,LaminatedNum,Fixed" } }

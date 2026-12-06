@@ -149,3 +149,17 @@ def test_chance_with_restart_is_rejected(gd, team):
     p = HitSpec(162100007, event="cast:0:skill", count=40, interval=1.0, restart=True, chance=0.5)
     with pytest.raises(ValueError, match="restart"):
         simulate(gd, team, Build(), extra=[(0, _rp(procs=[p]))])
+
+
+def test_sinbane_bulwark_needs_a_shield_and_lingers(gd):
+    """Hazana 2026-12: Skill DMG Taken while the main has a tracked shield, and 6 s after (while:status:...:6)."""
+    from ssr.enemies import enemy_from_doc
+    t = load_team(gd, TEAMS / "kaede_flora_chixia.yaml")   # Kaede main: Blazing's shield (kaede_shield)
+    hz = enemy_from_doc(gd, {"preset": "hazana_2026_12", "resilience": 0})
+    (m,) = hz.ability
+    def total(event):
+        ab = () if event is None else (replace(m, trigger=replace(m.trigger, event=event)),)
+        return simulate(gd, replace(t, enemy=replace(hz, ability=ab)), Build()).total
+    none, plain, linger = total(None), total(m.trigger.event.rsplit(":", 1)[0]), total(m.trigger.event)
+    assert none < plain < linger
+    assert total("while:status:no_such_shield:6") == pytest.approx(none)

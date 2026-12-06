@@ -1,0 +1,11 @@
+# Boss Blitz, ScoreBossControl 14 (2026-12-01..2027-01-01), ScoreBossLevel 30.
+label: "Hazana (Boss Blitz 2026-12, Umbra)"
+season: "2026-12"
+monster: 6310290 # data: resilience, break time, DEF, RES per element
+fight_length: 180
+ability: # ScoreBossAbility 100027 "Sinbane Bulwark"
+  # While the main has a Shield, Skill DMG Taken +Param1 (data subtype 53; the text names Skill DMG), and for Param2 s
+  # after the Shield is removed. Shields are the statuses the kits and discs track on the main: Kaede's Blazing
+  # (kaede_shield) and Sanctuary, Teresa's Surging Shield, Summer Afternoon Rain, Those with Ambition. The trailing
+  # 6 is Param2 (BuffValue 631029020 Time): event strings can't hold a ref. Untracked shields count as no shield.
+  - { stat: 61, value: { ref: "EffectValue,NoLevel,631029011,EffectTypeParam1,HdPct" }, target: enemy, event: "while:status:kaede_shield+sanctuary+surging_shield+rain_shield+ambition_shield:6" }
