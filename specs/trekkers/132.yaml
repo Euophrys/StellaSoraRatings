@@ -138,6 +138,7 @@ support:
         - {hit: 0, offset: 4.4, tags: [ult_done]}
 
   buffs:   # the target has Astral Hex from the lights landing to the last explosion
+    - {name: main_shield, event: "cast:self:skill", duration: {ref: "ShieldValue,NoLevel,13223011,Time,10K"}, requires: [513223]}   # Oath Satellite
     - {name: astral_hex, event: "marker:self:hex_on", duration: 5.467, excludes: [513221]}
     - {name: astral_hex, event: "marker:self:hex_on", duration: 11.6, requires: [513221]}
 

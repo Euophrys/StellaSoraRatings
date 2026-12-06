@@ -61,6 +61,7 @@ main:
         - {hit: 141400001, count: 17, offset: 1.433, interval: 0.3, tags: [ult]}
 
   buffs:
+    - {name: main_shield, event: "cast:self:skill", duration: {ref: "ShieldValue,NoLevel,14110011,Time,10K"}, requires: [514110]}   # Infernal Ember
     - {name: ink, event: "hit:self:auto_dmg", duration: 8, target: enemy, excludes: [514103]}
     - {name: ink, event: "hit:self:auto_dmg", duration: 8, max_stacks: 4, target: enemy, requires: [514103]}
 

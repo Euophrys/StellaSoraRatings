@@ -52,6 +52,8 @@ main:
         - {hit: 0, offset: 4.3, tags: [ult_end]}
 
   buffs:
+    - {name: main_shield, event: "cast:self:skill", duration: {ref: "ShieldValue,NoLevel,14010011,Time,10K"}, requires: [514003, 514004], requires_all: [514010]}   # Static Strike: entering Bunny Jaws Mode
+    - {name: main_shield, event: "hit:self:roar&while:squad:3:3", duration: {ref: "ShieldValue,NoLevel,14003011,Time,10K"}, requires: [514003]}   # Fluffy Rechamber, all-Terra: a shield during Bunny Roar (GUESS: from its hit)
     - {name: napping, event: "cast:self:ult", duration: 4.3}
     - {name: crystallized, event: "hit:self:rapid", every: 20, duration: 5, target: enemy, requires: [514002]}
     - {name: solution, event: "marker:self:ult_end", duration: 10, requires: [514041]}

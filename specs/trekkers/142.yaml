@@ -52,6 +52,7 @@ main:
         - {hit: 142400001, offset: 1.233, tags: [ult], applies_mark: true}
 
   buffs:
+    - {name: main_shield, event: "hit:self:auto_dmg", every: 5, icd: 6, duration: {ref: "ShieldValue,NoLevel,14210011,Time,10K"}, requires: [514210]}   # Nightshadow Veil: per 5 Auto ATK hits, once per 6 s (text)
     - {effect: 14293001, level: skill, event: "hit:self:hook", duration: {ref: "Buff,LevelUp,14293011,Time,10K"}, target: enemy}
 
   potentials:

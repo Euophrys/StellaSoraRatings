@@ -5,7 +5,8 @@ monster: 6310290 # data: resilience, break time, DEF, RES per element
 fight_length: 180
 ability: # ScoreBossAbility 100027 "Sinbane Bulwark"
   # While the main has a Shield, Skill DMG Taken +Param1 (data subtype 53; the text names Skill DMG), and for Param2 s
-  # after the Shield is removed. Shields are the statuses the kits and discs track on the main: Kaede's Blazing
-  # (kaede_shield) and Sanctuary, Teresa's Surging Shield, Summer Afternoon Rain, Those with Ambition. The trailing
-  # 6 is Param2 (BuffValue 631029020 Time): event strings can't hold a ref. Untracked shields count as no shield.
-  - { stat: 61, value: { ref: "EffectValue,NoLevel,631029011,EffectTypeParam1,HdPct" }, target: enemy, event: "while:status:kaede_shield+sanctuary+surging_shield+rain_shield+ambition_shield:6" }
+  # after the Shield is removed. Every shield counts as the main's (user). main_shield is the shared status every kit
+  # shield sets; Kaede's Blazing (kaede_shield) and Sanctuary, Teresa's Surging Shield and the discs' rain_shield /
+  # ambition_shield keep their own names for the lines that test them. The trailing 6 is Param2 (BuffValue 631029020
+  # Time): event strings can't hold a ref.
+  - { stat: 61, value: { ref: "EffectValue,NoLevel,631029011,EffectTypeParam1,HdPct" }, target: enemy, event: "while:status:kaede_shield+sanctuary+surging_shield+rain_shield+ambition_shield+main_shield:6" }

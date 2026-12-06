@@ -152,6 +152,7 @@ class BuffSpec:
     every: object = 1          # activate on every Nth event
     icd: object = 0.0          # seconds between activations
     reset_on: tuple = ()       # events that clear all stacks
+    main_element: int = 0      # only with a main of this element (EET): "the Lux Main Trekker gains a shield"
 
 
 @dataclass
@@ -317,7 +318,7 @@ def _buff(b: dict) -> BuffSpec:
                     name=b.get("name", ""), add=b.get("add", 1),
                     requires=_ids(b, "requires"), excludes=_ids(b, "excludes"), requires_all=_ids(b, "requires_all"),
                     minions=bool(b.get("minions", False)), every=b.get("every", 1), icd=b.get("icd", 0.0),
-                    reset_on=tuple(b.get("reset_on", ())))
+                    reset_on=tuple(b.get("reset_on", ())), main_element=int(b.get("main_element", 0)))
 
 
 def role_status(path: Path, role: str) -> str:
@@ -546,5 +547,7 @@ def resolve_buffs(gd: GameData, kit: Kit, skill_levels: dict[str, int], owned: s
             if b.hit_tags:
                 kw["hit_tags"] = b.hit_tags
             kw["minions"] = b.minions
+            if b.main_element:
+                kw["main_element"] = b.main_element
             out.append(m.with_(**kw))
     return out

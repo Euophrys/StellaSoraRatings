@@ -135,6 +135,9 @@ support:
   base_rules:
     reset_cd: {ult: skill}
 
+  buffs:
+    - {name: main_shield, event: "cast:self:ult", duration: {ref: "ShieldValue,NoLevel,11531011,Time,10K"}, main_element: 5, requires: [511531]}   # Sanctuary of Light: the Lux main gains a shield
+
   potentials:
     511521:   # Radiance Blade: Twin Shadow (pink, all-Lux squad): more Flying Blades, faster; stacking blade buffs
       add_hits:   # user: 6 volleys of ~19 hits each (with Radiance Blade: Firefly's bursts) -> ~10 blade hits per volley GUESS

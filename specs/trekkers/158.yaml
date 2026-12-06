@@ -54,6 +54,9 @@ main:
         - {hit: 158400003, count: 5, offset: 6.853, interval: 0.25, tags: [barrage]}
         - {hit: 158400003, count: 5, offset: 11.053, interval: 0.25, tags: [barrage]}
 
+  buffs:
+    - {name: main_shield, event: "cast:self:ult", duration: {ref: "ScriptParameterValue,NoLevel,15840001,CommonData,10K"}}   # Sweet Dream Waltz: Dame Laru's shield for the form
+
   potentials:
     515801:   # Solemn Look (pink): the toys
       note: "The toys aren't modelled."

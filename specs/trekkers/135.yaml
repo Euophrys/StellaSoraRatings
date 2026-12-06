@@ -79,6 +79,7 @@ main:
         - {hit: 135900002, tags: [phantom, minion], triggers_mark: true}   # Headbutt
 
   buffs:
+    - {name: main_shield, event: "vanish:self:phantom", duration: {ref: "ShieldValue,NoLevel,13550611,Time,10K"}, requires: [513506]}   # Lingering Grudge: Demon Barrier
     # Dark Burn on the enemy (pure status) for discs' "targets inflicted with Dark Burn": 5 s from each Mark trigger
     - {name: dark_burn, level: skill, event: "mark:self", duration: {ref: "Buff,LevelUp,13590000,Time,10K"}}
 
@@ -187,6 +188,9 @@ support:
         - {hit: 135400001, count: 8, offset: 1.1, interval: 0.25, tags: [ult], excludes: [513532]}
         - {hit: 135400001, count: 8, offset: 1.1, interval: 0.25, tags: [ult], applies_mark: true, requires: [513532]}
         - {hit: 135400002, offset: 5.0, tags: [ult, explosion]}
+
+  buffs:
+    - {name: main_shield, event: "cast:self:skill", duration: {ref: "ShieldValue,NoLevel,13553111,Time,10K"}, requires: [513531]}   # Extra Perk
 
   potentials:
     513521:   # Happy Face (pink): the circle's 3 s longer; the Phantoms

@@ -163,3 +163,20 @@ def test_sinbane_bulwark_needs_a_shield_and_lingers(gd):
     none, plain, linger = total(None), total(m.trigger.event.rsplit(":", 1)[0]), total(m.trigger.event)
     assert none < plain < linger
     assert total("while:status:no_such_shield:6") == pytest.approx(none)
+
+
+def test_main_shield_statuses(gd):
+    """Kit shields set main_shield (Sinbane Bulwark reads it); Firefly's only works with a Lux main."""
+    import yaml
+    from ssr.team import team_from_doc
+    doc = yaml.safe_load(open(TEAMS / "kaede_flora_chixia.yaml"))
+    def shield(members, char, pid):
+        t = team_from_doc(gd, {**doc, "members": members})
+        r = simulate(gd, t, Build().with_potential(char, pid, 1))
+        return r.status_time.get("main_shield", 0.0), simulate(gd, t, Build()).status_time.get("main_shield", 0.0)
+    flora = {"trekker": "Flora", "role": "support"}
+    on, off = shield([{"trekker": "Chixia", "role": "main"}, flora, {"trekker": "Amber", "role": "support"}], 141, 514110)
+    assert on > 20 and off == 0   # Infernal Ember: a shield per Main Skill
+    ff = {"trekker": "Firefly", "role": "support"}
+    assert shield([{"trekker": "Kaede", "role": "main"}, ff, flora], 115, 511531)[0] == 0          # Ignis main
+    assert shield([{"trekker": "Firstlight Noya", "role": "main"}, ff, flora], 115, 511531)[0] > 0   # Lux main

@@ -44,6 +44,7 @@ main:
         - {hit: 107400002, count: 8, offset: 1.0, interval: 1.0, tags: [sphere], applies_mark: true}
 
   buffs:
+    - {name: main_shield, event: "hit:self:ult_dmg", duration: {ref: "ShieldValue,NoLevel,10742011,Time,10K"}, requires: [510742]}   # Chalk Armor: the main gains a shield when the ult deals DMG
     - {effect: 10793005, level: skill, event: "hit:self:counter", target: team, duration: {ref: "Buff,LevelUp,10793014,Time,10K"}}
 
   potentials:

@@ -59,6 +59,7 @@ main:
         - {hit: 160400002, offset: 2.033, tags: [beach], applies_mark: true}
 
   buffs:
+    - {name: main_shield, event: "hit:self:frog", icd: 10, duration: {ref: "ShieldValue,NoLevel,16012011,Time,10K"}, requires: [516012]}   # Ocean Wanderer: once per 10 s (text)
     - {attribute: 16000010, level: auto, name: bubble_mark, event: "hit:self:bubble_auto", duration: {ref: "BuffValue,NoLevel,16000010,Time,10K"}, target: enemy}
     - {effect: 16093001, level: skill, event: "hit:self:frog", target: team, duration: {ref: "BuffValue,NoLevel,16093011,Time,10K"}, max_stacks: {ref: "BuffValue,NoLevel,16093011,LaminatedNum,Fixed"}}
     - {effect: 16094001, level: ult, event: "cast:self:ult", target: team, duration: {ref: "BuffValue,NoLevel,16094011,Time,10K"}, max_stacks: {ref: "BuffValue,NoLevel,16094011,LaminatedNum,Fixed"}}
@@ -139,6 +140,7 @@ support:
         - {hit: 160400002, offset: 2.033, tags: [beach], applies_mark: true}
 
   buffs:
+    - {name: main_shield, event: "hit:self:bath", duration: {ref: "ShieldValue,NoLevel,16031011,Time,10K"}, requires: [516031]}   # Prismatic Barrier: a shield every 5 s in the Bath (GUESS: the main stays in it; refreshed per Bath hit)
     - {effect: 16094001, level: ult, event: "cast:self:ult", target: team, duration: {ref: "BuffValue,NoLevel,16094011,Time,10K"}, max_stacks: {ref: "BuffValue,NoLevel,16094011,LaminatedNum,Fixed"}}
     - {effect: 16000008, level: skill, event: "while:on_field:self", target: team}
     - {effect: 16000009, level: skill, name: safety, event: "marker:self:safety_up", duration: 17, target: team, excludes: [516021, 516023]}

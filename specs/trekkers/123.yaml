@@ -64,6 +64,7 @@ main:
     - {event: "hit:self:bubble", hit: 123310004, chance: 0.25, icd: 1, offset: 0.15, tags: [burst], applies_mark: true, excludes: [512307]}   # frames: FengBoom area hit +0.15
 
   buffs:
+    - {name: main_shield, event: "cast:self:ult", duration: {ref: "ShieldValue,NoLevel,12354111,Time,10K"}, requires: [512341]}   # Overlord's Warcry
     - {effect: 12393001, level: skill, event: "while:status:bubble", target: team}
 
   potentials:
@@ -137,6 +138,8 @@ support:
         - {hit: 123300001, count: 1, offset: 0.967, tags: [howl], applies_mark: true}
 
   buffs:
+    - {name: main_shield, event: "cast:self:ult", duration: {ref: "ShieldValue,NoLevel,12354111,Time,10K"}, requires: [512341]}   # Overlord's Warcry: on the main
+    - {name: main_shield, event: "marker:self:wall_tick", duration: {ref: "ShieldValue,NoLevel,12322001,Time,10K"}, requires: [512322]}   # Warm Wind Guard: the main is in the wall while it stands (as the ATK line)
     - effect: 12393005             # Wind Barrier cast: squad ATK (skill level), 15 s
       level: skill
       event: "cast:self:skill"

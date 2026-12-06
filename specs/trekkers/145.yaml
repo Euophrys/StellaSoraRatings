@@ -47,6 +47,7 @@ main:
         - {hit: 145400002, offset: 1.3, tags: [blossom]}
 
   buffs:
+    - {name: main_shield, event: "cast:self:skill", duration: {ref: "ShieldValue,NoLevel,14502001,Time,10K"}, requires: [514502]}   # Hymn of Gloom
     - {name: dark_shackles, event: "mark:self", duration: {ref: "Buff,LevelUp,5031,Time,10K"}, target: enemy}
 
   potentials:

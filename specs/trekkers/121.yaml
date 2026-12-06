@@ -82,6 +82,7 @@ main:
         - {hit: 121400003, count: 4, offset: 9.1, interval: 0, tags: [ult]}   # 4 Wheelblades (text); flight GUESS 0.2 s
 
   buffs:
+    - {name: main_shield, event: "marker:self:sisterly_guard", duration: {ref: "ShieldValue,NoLevel,12113011,Time,10K"}, requires: [512113]}   # Sisterly Guard's shield
     - {effect: 12100001, level: skill, name: emberheat, event: "hit:self:bash_base", reset_on: ["marker:self:blazing"],
        duration: {ref: "BuffValue,NoLevel,12100001,Time,10K"}, max_stacks: {ref: "BuffValue,NoLevel,12100001,LaminatedNum,Fixed"}}
     - {effect: 12101001, level: skill, name: searing_flame, event: "marker:self:blazing", duration: 8}   # Word 4059: 8 s (no BuffValue row)
@@ -158,7 +159,7 @@ main:
 
     512113:   # Sisterly Guard: a shield on triggering Ignis Mark, once every 12 s (text)
       procs:
-        - {event: "mark:self", hit: 0, icd: 12, tags: [shield_up]}
+        - {event: "mark:self", hit: 0, icd: 12, tags: [shield_up, sisterly_guard]}
       note: "A shield: no damage value (it still counts as the main gaining a shield)."
 
     512141:   # Wheelspin: Unleashed: on ult cast
@@ -210,6 +211,7 @@ support:
         - {hit: 121400003, count: 4, offset: 9.1, interval: 0, tags: [ult]}
 
   buffs:
+    - {name: main_shield, event: "marker:self:sisterly_sanctuary", duration: {ref: "ShieldValue,NoLevel,12132011,Time,10K"}, requires: [512132]}   # Sisterly Sanctuary's shield on the main
     - {name: sanctuary, event: "cast:self:skill", duration: {ref: "BuffValue,NoLevel,12100101,Time,10K"}}   # on the main (its DMG cut and shield: no damage value)
     # Crimson Riposte: armed by the main's Mark trigger for 15 s (text), spent by the second Lunge
     - {name: riposte, event: "mark:main", duration: 15, max_stacks: 1, reset_on: ["hit:self:riposte_lunge"], requires: [512128]}
@@ -303,7 +305,7 @@ support:
 
     512132:   # Sisterly Sanctuary: a shield when the main is hit, once every 12 s (text)
       procs:
-        - {event: "hit_taken:main", hit: 0, icd: 12, tags: [shield_up]}
+        - {event: "hit_taken:main", hit: 0, icd: 12, tags: [shield_up, sisterly_sanctuary]}
       note: "A shield: no damage value (it still counts as the main gaining a shield)."
 
     512133:   # Maplewoods Aflame: any Ignis Mark trigger -> Kaede's ATK, stacking
