@@ -12,7 +12,7 @@ from functools import lru_cache
 from .data import GameData
 from .effects import (MINION_STATS, Modifier, disc_modifiers, effect_modifiers, harmony_note_counts,
                       note_modifiers)
-from .formula import Enemy, hit_damage, slot_of
+from .formula import Enemy, crit_chance, hit_damage, slot_of
 from .game import toughness_adjust, char_base_stats, disc_base_stats, hit, hit_level, skill_cd, talent_nodes, ult_energy
 from .kit import (ActionSpec, HitSpec, MinionSpec, ResolvedPotential, kit_buffs, passes_gates, resolve_buffs,
                   resolve_potential)
@@ -104,6 +104,11 @@ def _event_matches(pattern: str, ev: str) -> bool:
     if len(p) != len(e):
         return False
     return all(a == b or a == "any" for a, b in zip(p, e))
+
+
+def _has_crit(pattern: str) -> bool:
+    """Whether an event pattern listens to `crit:` events in any alternative."""
+    return any(alt.startswith("crit:") for alt in pattern.split("|"))
 
 
 def _group(sel: str, n: int, classes: list[int], elements: list[int] | None,
@@ -489,9 +494,9 @@ def _check_procs(gd: GameData, m: _Member):
         if p.chance < 1 and p.restart:
             raise ValueError(f"{who}: proc {p.hit_id} on {p.event!r}: `chance` with `restart` "
                              "isn't supported (an expected-value refreshed DoT isn't modelled)")
-        if p.chance < 1 and (p.cost or p.summon):
-            raise ValueError(f"{who}: proc {p.hit_id} on {p.event!r}: `chance` with `cost` "
-                             "or `summon` isn't supported (an expected-value spend or summon isn't modelled)")
+        if p.chance < 1 and (p.cost or p.summon or p.resets):
+            raise ValueError(f"{who}: proc {p.hit_id} on {p.event!r}: `chance` with `cost`, `summon` or `resets` "
+                             "isn't supported (an expected-value spend, summon or reset isn't modelled)")
         for r, _ in (*p.gain, *p.cost):
             if r not in m.kit.resources:
                 raise ValueError(f"{who}: proc {p.hit_id} uses resource {r!r}, "
@@ -675,6 +680,17 @@ class _Fight:
         self.proc_expected: dict = {}   # (member, proc) -> ExpectedICD for chance procs
         self.proc_count: dict = defaultdict(int)
         self.followup_count: dict = defaultdict(int)
+        # Crits: a `crit:<who>[:<tag>]` event goes out with every hit, and each listener keeps its own counter: it adds
+        # the hit's Crit Rate and counts a crit each time the counter passes 1 (starting at 0.5, so 50% crits on hits
+        # 1, 3, 5...). Damage keeps the expected value; only "on a crit" triggers see whole crits.
+        self.crit_p = 0.0
+        self.crit_acc: dict = {}
+        self.crit_listen = any(_has_crit(md.event) or any(_has_crit(r) for r in md.mod.trigger.reset_on or ())
+                               for md in self.by_event) or any(
+            _has_crit(m.followup.event) for m in self.main.actions.values() if m.followup) or any(
+            _has_crit(pev) for m in members for pev, _ in m.procs) or any(
+            _has_crit(e) for m in members for ms in m.minions.values()
+            for e in [h.event for h in ms.reactions] + [ms.sacrifice_on, ms.resummon_on, ms.summon] if e)
         self.main_event_followups = [(name, sink.event(a.followup.event, 0), a.followup.every)
                                      for name, a in self.main.actions.items() if a.followup and a.followup.event]
 
@@ -895,10 +911,13 @@ class _Fight:
         if not plan:
             return
         plan_mods, plan_followups, plan_members = plan
+        crit = ev.startswith("crit:")
         for md, resets, matches, checked in plan_mods:
             if resets and md.stacks:
                 md.stacks = []
             if not matches:
+                continue
+            if crit and not self.crit_ok(("mod", id(md)), ev):
                 continue
             if not checked:
                 self.activate(md, t)
@@ -908,6 +927,8 @@ class _Fight:
             if alt and self.activate(md, t):
                 self.use_once(key, alt)
         for fname, fev, every in plan_followups:
+            if crit and not self.crit_ok(("followup", fname), ev):
+                continue
             if "&" in fev and not self.event_ok(fev, ev, t, ("followup", fname)):
                 continue
             self.followup_count[fname] += 1
@@ -915,6 +936,8 @@ class _Fight:
                 self.pending.append((max(t, self.lock_until), fname))
         for m, procs, pools in plan_members:
             for pev, p in procs:
+                if crit and not self.crit_ok(("proc", m.idx, p), ev):
+                    continue
                 if "&" not in pev:
                     self.fire_proc(m, p, t)
                     continue
@@ -924,6 +947,15 @@ class _Fight:
                     self.use_once(key, alt)
             for pool, ms in pools:
                 self.pool_event(m, pool, ms, ev, t)
+
+    def crit_ok(self, key, ev: str) -> bool:
+        """Whether this listener counts the hit behind a `crit:` event as a crit (see crit_acc); other events pass."""
+        if not ev.startswith("crit:"):
+            return True
+        acc = self.crit_acc.get(key, 0.5) + self.crit_p
+        hit = acc >= 1 - 1e-9
+        self.crit_acc[key] = acc - 1 if hit else acc
+        return hit
 
     def activate(self, md: _Mod, t: float) -> bool:
         """An event-driven modifier's trigger matched: add its stacks (every-Nth, ICD and stacks_from permitting).
@@ -989,6 +1021,8 @@ class _Fight:
             m.resources[r] -= c
         for r, g in p.gain:
             self.gain_resource(m, r, g * mass, t)
+        for name in p.resets:
+            self.reset_cooldown(m, name, t)
         if chancy:
             if not p.hit_id:
                 return True
@@ -1005,23 +1039,26 @@ class _Fight:
         """An event a minion pool listens to: reactions, sacrifice, resummon or a summon schedule."""
         out = self.alive[(m.idx, pool)]
         key = ("pool", m.idx, pool)
+        def heard(pattern: str, k: tuple) -> bool:   # matched, counted as a crit (`crit:` events) and passing
+            return (bool(pattern) and _event_matches(pattern, ev) and self.crit_ok(key + k, ev)
+                    and self.event_ok(pattern, ev, t, key + k))
         for ri, h in enumerate(ms.reactions):   # each minion out reacts, with its own ICD
-            if not out or not self.event_ok(h.event, ev, t, key + ("react", ri)):
+            if not out or not heard(h.event, ("react", ri)):
                 continue
             for mn in list(out):
                 if t >= mn["ready"].get(ri, -1e9) - 1e-9:
                     mn["ready"][ri] = t + (h.icd or 0.0)
                     self.schedule(m, h, "minion_react", t, f"react#{mn['uid']}")
-        if ms.sacrifice_on and self.event_ok(ms.sacrifice_on, ev, t, key + ("sacrifice",)):
+        if heard(ms.sacrifice_on, ("sacrifice",)):
             for mn in list(out):
                 self.vanish(m, pool, mn, t, sacrifice=True)
-        if ms.resummon_on and self.event_ok(ms.resummon_on, ev, t, key + ("resummon",)):
+        if heard(ms.resummon_on, ("resummon",)):
             k = len(out)
             for mn in list(out):
                 self.vanish(m, pool, mn, t)
             for _ in range(k):
                 self.summon(m, pool, t)
-        if ms.summon and self.event_ok(ms.summon, ev, t, key + ("summon",)):
+        if heard(ms.summon, ("summon",)):
             key = f"summon#{m.idx}#{pool}"
             if ms.restart:
                 self.restart_gen[key] += 1
@@ -1181,10 +1218,14 @@ class _Fight:
             m.cd_ready[a.starts_cd] = start + self.cooldown(m, a.starts_cd, start)
         tgt = m.reset_cd.get(name)
         if tgt:
-            if tgt in m.max_charges:
-                self.give_charge(m, tgt, t)
-            else:
-                m.cd_ready[tgt] = t
+            self.reset_cooldown(m, tgt, t)
+
+    def reset_cooldown(self, m: _Member, name: str, t: float):
+        """The action is ready now (a charged one gets the use that's recharging)."""
+        if name in m.max_charges:
+            self.give_charge(m, name, t)
+        else:
+            m.cd_ready[name] = t
 
     def main_after_cast(self, m: _Member, name: str, t: float, lock: float, dodge_at: float | None, from_cd: bool):
         """The main is locked and busy, its auto string restarts, and extra casts and followups are queued."""
@@ -1409,6 +1450,12 @@ class _Fight:
             self.emit(f"hit:{mi}:{tag}", t)
         self.emit(f"hit:{mi}:{slot}_dmg", t)
         self.emit(f"damage:{mi}", t)   # once per landed hit, however many tags it has
+        if self.crit_listen:   # the same, for "on a crit" triggers (crit_ok)
+            self.crit_p = crit_chance(attacker, slot)
+            for tag in tags:
+                self.emit(f"crit:{mi}:{tag}", t)
+            self.emit(f"crit:{mi}:{slot}_dmg", t)
+            self.emit(f"crit:{mi}", t)
 
     def raw_damage(self, hd, lv: int, attacker: StatBlock, taken: StatBlock) -> float:
         """A hit's damage before its own multiplier and the break bar.

@@ -124,8 +124,7 @@ support:
 
     515541:   # Howl to the Moon: ult crits -> ATK% stacks
       overrides:
-        - {index: 0, event: "hit:self:ult"}
-      note: "Every ult hit counted as a crit (GUESS; overvalues it at low Crit Rate)."
+        - {index: 0, event: "crit:self:ult"}
 
     515542:   # Silent Tide: ult DMG if the other ults are all on cooldown
       overrides:
@@ -221,9 +220,9 @@ main:
       overrides:
         - {index: 0, hit_tags: [], event: unknown, uptime: 0.5, duration: inf, max_stacks: 1}
         - {index: 1, drop: true}
-    515541:   # Howl to the Moon: crits as every 2nd hit (GUESS: 50% Crit Rate)
+    515541:   # Howl to the Moon: on an ult crit
       overrides:
-        - {index: 0, event: "hit:self:ult", every: 2}
+        - {index: 0, event: "crit:self:ult"}
     515542:   # Silent Tide: GUESS: half of her ults
       overrides:
         - {index: 0, hit_tags: [ult], event: unknown, uptime: 0.5, duration: inf, max_stacks: 1}

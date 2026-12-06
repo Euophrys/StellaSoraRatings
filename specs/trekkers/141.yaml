@@ -109,9 +109,9 @@ main:
     514113:   # Ink Brilliance: 3 s; the longer time on crits isn't modelled
       overrides:
         - {index: 0, event: "cast:self:skill", duration: 3}
-    514141:   # Dragon Blaze: crits as every 2nd hit (GUESS: 50% Crit Rate)
+    514141:   # Dragon Blaze: on an ult crit
       overrides:
-        - {index: 0, event: "hit:self:ult", every: 2}
+        - {index: 0, event: "crit:self:ult"}
     514142:   # Blazing Vortex: every 0.5 s for 8 s
       add_hits:
         ult: [{hit: 141442001, count: 16, offset: 1.5, interval: 0.5, tags: [vortex]}]
@@ -250,8 +250,7 @@ support:
 
     514141:   # Dragon Blaze: ult crit -> Chixia's ATK, stacking
       overrides:
-        - {index: 0, event: "hit:self:ult"}
-      note: "Assumes the ult crits on most hits (17 hits)."
+        - {index: 0, event: "crit:self:ult"}
 
     514142:   # Blazing Vortex: on ult cast, AoE every 0.5 s for 8 s
       add_hits:

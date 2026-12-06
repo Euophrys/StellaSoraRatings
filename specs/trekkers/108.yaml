@@ -68,9 +68,9 @@ main:
     510806:   # Incendiary Ember: the next shot; the 4 s limit is shorter than the 5 s CD
       overrides:
         - {index: 0, hit_tags: [shell]}
-    510807:   # Ammo Overload: 10 crits, as every 20 hits (GUESS: 50% Crit Rate)
+    510807:   # Ammo Overload: every 10 crits
       overrides:
-        - {index: 0, event: "damage:self", every: 20}
+        - {index: 0, event: "crit:self", every: 10}
     510808:   # Instant Combustion: one stack per shell (GUESS: not per pellet)
       overrides:
         - {index: 0, event: "cast:self:skill"}

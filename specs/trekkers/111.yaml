@@ -75,9 +75,9 @@ main:
     511107:   # Situational Judgment
       overrides:
         - {index: 0, event: "timer:12", reset_on: ["marker:self:skill_done"]}
-    511108:   # Secondary Frostbite: on a crit; GUESS: 50% Crit Rate
+    511108:   # Secondary Frostbite: on a main skill crit
       procs:
-        - {event: "hit:self:frozen_path|hit:self:wall", hit: 111508001, chance: 0.5, tags: [frostbite]}
+        - {event: "crit:self:frozen_path|crit:self:wall", hit: 111508001, tags: [frostbite]}
     511109:   # Precise Settlement: GUESS: 1 s covers the arrow
       overrides:
         - {index: 0, event: "cast:self:skill", duration: 1.0}

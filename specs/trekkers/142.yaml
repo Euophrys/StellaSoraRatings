@@ -59,9 +59,9 @@ main:
       overrides:
         - {index: 0, event: "cast:self:skill", target: team}
         - {index: 1, hit_tags: [heavy]}
-    514202:   # Nightscar Trace (pink): the squad's crits, 5 per cast (GUESS: 50% Crit Rate); the CD cut isn't modelled
+    514202:   # Nightscar Trace (pink): other units' crits, 5 per cast; the CD cut isn't modelled
       procs:
-        - {event: "hit:main:any", hit: 142300004, chance: 0.5, icd: 2.4, tags: [claw], applies_mark: true}
+        - {event: "crit:main", hit: 142300004, icd: 2.4, tags: [claw], applies_mark: true}   # the main's crits only; 5 per cast as one per 2.4 s
     514203:   # Netherworld Touch (pink): her autos' Mark isn't modelled
       overrides:
         - {index: 0, event: "cast:self:skill"}

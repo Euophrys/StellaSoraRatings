@@ -173,15 +173,13 @@ support:
 
     512627:   # Perfect Acting: skill cast -> main's ATK; main's crits spawn Scorched Butterflies 1/s
       procs:
-        - {event: "hit:main:any", hit: 126527001, icd: 1.0, tags: [scorched], applies_mark: true}
+        - {event: "crit:main", hit: 126527001, icd: 1.0, tags: [scorched], applies_mark: true}
       overrides:
         - {index: 0, event: "cast:self:skill", target: main}
-      note: "Scorched Butterfly assumed every second (main crits often)."
 
     512628:   # Visual Impact: main's crit -> main's ATK
       overrides:
-        - {index: 0, event: "hit:main:any", target: main}
-      note: "Assumes the main crits at least every 3 s."
+        - {index: 0, event: "crit:main", target: main}
 
     512629:   # Reinforced Impression: main's Crit Rate per Mindflare
       overrides:

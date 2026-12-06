@@ -151,9 +151,9 @@ support:
     513027:   # Dead Shot: boss below 30% HP (GUESS: 30% of the fight)
       overrides:
         - {index: 0, hit_tags: [arrow], event: unknown, uptime: 0.3, duration: inf, max_stacks: 1}
-    513028:   # Coast Crusher: crits as every 2nd wave (GUESS: 50% Crit Rate)
+    513028:   # Coast Crusher: on a Frost Wave crit
       overrides:
-        - {index: 0, event: "hit:self:wave", every: 2, target: "element:1"}
+        - {index: 0, event: "crit:self:wave", target: "element:1"}
         - {index: 1, drop: true}   # duplicate Lv1 rows
         - {index: 2, drop: true}
         - {index: 3, hit_tags: [wave]}

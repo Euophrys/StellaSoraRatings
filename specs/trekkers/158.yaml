@@ -73,16 +73,16 @@ main:
       overrides:
         - {index: 0, drop: true}
         - {index: 1, drop: true}
-    515808:   # All-Out Whiplash: crits as every 2nd hit (GUESS: 50% Crit Rate)
+    515808:   # All-Out Whiplash: on a whip / barrage crit
       overrides:
-        - {index: 0, event: "hit:self:whip|hit:self:barrage", every: 2}
+        - {index: 0, event: "crit:self:whip|crit:self:barrage"}
     515809:   # Wild Whip Waltz
       overrides:
         - {index: 0, drop: true}   # duplicate Lv1 row
         - {index: 1, hit_tags: [whip, barrage]}
-    515810:   # Non-Stop Victory: crits as every 2nd hit
+    515810:   # Non-Stop Victory: on an auto crit
       overrides:
-        - {index: 0, event: "hit:self:auto_dmg", every: 2}
+        - {index: 0, event: "crit:self:auto_dmg"}
     515811:   # Cannon Ensemble: the Sled Turret
       overrides:
         - {index: 0, drop: true}
@@ -320,8 +320,8 @@ support:
       overrides:
         - {index: 0, drop: true}            # ATK SPD: not modelled
         - {index: 1, event: "hit:self:minion", hit_tags: [minion]}
-        - {index: 2, event: "hit:self:minion", target: team}
-      note: "Summon ATK SPD not modelled; squad ATK stacks assume summon crits are frequent."
+        - {index: 2, event: "crit:self:minion", target: team}
+      note: "Summon ATK SPD not modelled."
 
     515831:   # Celebration Resumed: Laru enters combat -> main Ignis Trekker's ATK
       overrides:

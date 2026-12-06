@@ -47,6 +47,7 @@ class HitSpec:
     gain: tuple = ()       # ((resource, amount), ...): the proc adds to its owner's resources (kit `resources:`)
     cost: tuple = ()       # ((resource, amount), ...): the proc only fires if the owner has that much, and spends it
     summon: tuple = ()     # minion pools: the hit summons one into each when it lands (a summon tick)
+    resets: tuple = ()     # actions whose cooldown the proc resets when it fires ("resets the Main Skill's Cooldown")
 
 
 @dataclass
@@ -232,6 +233,7 @@ def _hitspec(d: dict) -> HitSpec:
         gain=tuple((str(k), v) for k, v in (d.get("gain") or {}).items()),
         cost=tuple((str(k), v) for k, v in (d.get("cost") or {}).items()),
         summon=tuple([d["summon"]] if isinstance(d.get("summon"), str) else d.get("summon", ())),
+        resets=tuple([d["resets"]] if isinstance(d.get("resets"), str) else d.get("resets", ())),
     )
 
 

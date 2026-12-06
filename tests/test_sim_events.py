@@ -111,3 +111,63 @@ def test_minion_hits_land_in_order_and_within_the_fight(gd, monkeypatch):
     simulate(gd, team, Build())
     assert times and times == sorted(times)
     assert max(times) <= team.fight_length + 1e-9
+
+
+def test_crit_counter_per_listener():
+    """Each listener adds the hit's Crit Rate and crits when it passes 1, from 0.5: 50% crits hits 1, 3, 5..."""
+    fight = SimpleNamespace(crit_acc={}, crit_p=0.5)
+    ok = lambda key: _Fight.crit_ok(fight, key, "crit:0:shot")
+    assert [ok("a") for _ in range(4)] == [True, False, True, False]
+    fight.crit_p = 0.3
+    assert [ok("b") for _ in range(5)] == [False, True, False, False, True]   # 0.8, 1.1, 0.4, 0.7, 1.0
+    assert _Fight.crit_ok(fight, "c", "hit:0:shot")   # other events always pass
+
+
+def _crit_pings(gd, team, extra=(), event="crit:main"):
+    """(crit procs fired, the summed Crit Rate of the hits they heard) over one fight."""
+    p = HitSpec(hit_id=0, tags=("ping",), event=event)
+    seen = {"fired": 0, "mass": 0.0}
+    crit_ok = _Fight.crit_ok
+
+    def spy(self, key, ev):
+        hit = crit_ok(self, key, ev)
+        if key[0] == "proc" and key[2] is p:
+            seen["mass"] += self.crit_p
+            seen["fired"] += hit
+        return hit
+    mp = pytest.MonkeyPatch()
+    mp.setattr(sim._Fight, "crit_ok", spy)
+    try:
+        simulate(gd, team, Build(), extra=[(0, _procs(p)), *extra])
+    finally:
+        mp.undo()
+    return seen["fired"], seen["mass"]
+
+
+def test_crit_events_follow_crit_rate(gd, team):
+    """`crit:` procs fire as often as the hits' summed Crit Rate says, and more with a Crit Rate buff."""
+    from ssr.stats import CRIT_RATE
+    fired, mass = _crit_pings(gd, team)
+    assert fired > 0 and abs(fired - mass) <= 1
+    buff = Modifier(stat=CRIT_RATE, value=0.3, target="main", source="test")
+    more, mass2 = _crit_pings(gd, team, extra=[(0, buff)])
+    assert abs(more - mass2) <= 1 and more > fired
+    none = Modifier(stat=CRIT_RATE, value=-5.0, target="main", source="test")
+    assert _crit_pings(gd, team, extra=[(0, none)])[0] == 0
+
+
+def test_crit_event_takes_tags(gd, team):
+    """`crit:<who>:<tag>` only hears that tag's hits, like `hit:`."""
+    all_hits = _crit_pings(gd, team)[1]
+    autos = _crit_pings(gd, team, event="crit:main:auto_dmg")[1]
+    assert 0 < autos < all_hits
+
+
+def test_proc_resets_a_cooldown(gd, team):
+    """`resets: [skill]`: a proc that makes the skill ready again ("a Crit Hit resets the Main Skill's Cooldown")
+    gives more skill casts."""
+    team = _bar_off(team)
+    base = simulate(gd, team, Build()).casts[(0, "skill")]
+    p = HitSpec(hit_id=0, tags=("reset",), event="cast:main:skill", resets=("skill",))
+    more = simulate(gd, team, Build(), extra=[(0, _procs(p))]).casts[(0, "skill")]
+    assert more > base

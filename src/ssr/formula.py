@@ -58,13 +58,19 @@ def slot_of(h: Hit) -> str:
     return SLOT_OF_DAMAGE_TYPE.get(h.damage_type, "other")
 
 
+def crit_chance(attacker: StatBlock, slot: str) -> float:
+    """A hit's Crit Rate: the attacker's plus the damage bucket's (Skill Crit Rate etc.), clamped to 0-100%."""
+    return min(1.0, max(0.0, attacker.get(CRIT_RATE) + (attacker.get(SLOT_CRIT_RATE[slot]) if slot in SLOT_CRIT_RATE
+                                                        else 0.0)))
+
+
 def hit_damage(h: Hit, skill_level: int, attacker: StatBlock, enemy: Enemy, intensity: float = 1.0) -> float:
     slot = slot_of(h)
     base = attacker.final(h.base_stat) * hit_pct(h, skill_level) * intensity * (1 + attacker.get(DMG_MULT))
     slot_dmg = 1 + (attacker.get(SLOT_DMG[slot]) if slot in SLOT_DMG else 0.0)
     elem_dmg = 1 + attacker.get(elem_stat(ELEM_DMG_BASE, h.element)) if h.element else 1.0
     general = 1 + attacker.get(DMG) + attacker.get(DMG_DEALT)
-    p = min(1.0, max(0.0, attacker.get(CRIT_RATE) + (attacker.get(SLOT_CRIT_RATE[slot]) if slot in SLOT_CRIT_RATE else 0.0)))
+    p = crit_chance(attacker, slot)
     cd = attacker.get(CRIT_DMG) + (attacker.get(SLOT_CRIT_DMG[slot]) if slot in SLOT_CRIT_DMG else 0.0)
     crit = (1 - p) + p * cd
     if h.element:

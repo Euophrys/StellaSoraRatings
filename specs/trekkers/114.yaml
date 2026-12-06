@@ -8,9 +8,9 @@ talents:
   1140116:   # Dark Power Slayer (T1)
     buffs:
       - {effect: 11496111, event: "mark_applied:element2", duration: {ref: "BuffValue,NoLevel,11496111,Time,10K"}, max_stacks: {ref: "BuffValue,NoLevel,11496111,LaminatedNum,Fixed"}}
-  1140232:   # Meowth's Emissary (T2): after a crit; GUESS: 50% Crit Rate
+  1140232:   # Meowth's Emissary (T2): after a crit
     buffs:
-      - {effect: 11496211, event: "damage:self", every: 2, duration: {ref: "BuffValue,NoLevel,11496211,Time,10K"}}
+      - {effect: 11496211, event: "crit:self", duration: {ref: "BuffValue,NoLevel,11496211,Time,10K"}}
   1140348:   # Enhanced Barrel (T3)
     buffs:
       - {effect: 11496311, event: "cast:self:skill", duration: {ref: "BuffValue,NoLevel,11496311,Time,10K"}}
@@ -85,23 +85,24 @@ main:
     511406:   # Efficient Use: needs bounces to run out on other targets
       overrides:
         - {index: 0, drop: true}
-    511407:   # Deadly Verdict: crits as every 2nd bomb (GUESS: 50% Crit Rate)
+    511407:   # Deadly Verdict: on a bomb crit
       overrides:
         - {index: 0, hit_tags: [bomb]}
-        - {index: 1, hit_tags: [bomb], event: "hit:self:bomb", every: 2, duration: 10, max_stacks: 5}
+        - {index: 1, hit_tags: [bomb], event: "crit:self:bomb", duration: 10, max_stacks: 5}
     511408:   # Mark of Darkness
       procs:
         - {event: "hit:self:shot", when: "while:status:dark_mark", hit: 114508001, icd: 1.0, tags: [darkness]}
       overrides:
         - {index: 0, hit_tags: [ray]}
-    511409:   # Lucky Bullet: a 50% Crit Rate resets the CD about once per 12 s window; GUESS as a 20% shorter CD
-      cd_scale: {skill: 0.8}
+    511409:   # Lucky Bullet: a laser crit resets the skill's CD and buffs Dark Ray, once per Param6 s
+      procs:
+        - {event: "crit:self:ray", hit: 0, icd: {param: Param6}, resets: [skill], tags: [lucky]}
       overrides:
         - {index: 0, hit_tags: [ray]}
-        - {index: 1, hit_tags: [ray], event: "hit:self:ray", every: 2, icd: 12, duration: 12}
-    511410:   # Hunting Mark: crits as every 2nd tick
+        - {index: 1, hit_tags: [ray], event: "marker:self:lucky", duration: {param: Param7}}
+    511410:   # Hunting Mark: on a Dark Mark crit
       overrides:
-        - {index: 0, hit_tags: [dark_tick], event: "hit:self:dark_tick", every: 2, duration: 4, max_stacks: 10}
+        - {index: 0, hit_tags: [dark_tick], event: "crit:self:dark_tick", duration: 4, max_stacks: 10}
     511411:   # Mobile Combat
       overrides:
         - {index: 0, event: "cast:self:skill"}
@@ -126,6 +127,8 @@ main:
 
 support:
   timing: frames   # animation frame data, not checked in game
+  resources:
+    iron: {max: 2}                   # Strike While the Iron is Hot: extra shots left this cast
   on_field: {skill: 3.6, ult: 5.5}   # frames: clip + the usual exit
   mark: {hit: 114000001}             # text: Blitz Assault can trigger Ignis Mark
   actions:
@@ -148,9 +151,10 @@ support:
           - {hit: 114521001, offset: 0.8, tags: [lock_hit]}
           - {hit: 114521002, offset: 1.6, tags: [lock_hit]}
           - {hit: 114521003, offset: 2.4, tags: [lock_hit]}
-    511422:   # Strike While the Iron is Hot (pink): expected 1 extra shot (2 x 50% Crit Rate, GUESS)
-      add_hits:
-        skill: [{hit: 114320001, offset: 3.2, tags: [bullet], triggers_mark: true}]
+    511422:   # Strike While the Iron is Hot (pink): a bullet crit fires 1 more shot, up to 2 per cast
+      procs:
+        - {event: "cast:self:skill", hit: 0, gain: {iron: 2}}
+        - {event: "crit:self:bullet", hit: 114320001, offset: 0.4, cost: {iron: 1}, tags: [bullet], triggers_mark: true}   # GUESS: 0.4 s later
       overrides:
         - {index: 0, hit_tags: []}
     511423:   # Combat Frenzy (pink): 2 more bullets per firing
@@ -179,9 +183,9 @@ support:
         skill: [{hit: 114528001, count: 18, offset: 1.0, interval: 0.15, tags: [meow_bomb]}]
       overrides:
         - {index: 0, event: always}
-    511429:   # Burnt Rifling: crits as every 2nd bullet
+    511429:   # Burnt Rifling: on a bullet crit
       overrides:
-        - {index: 0, hit_tags: [bullet], event: "hit:self:bullet", every: 2, duration: 5, max_stacks: 5}
+        - {index: 0, hit_tags: [bullet], event: "crit:self:bullet", duration: 5, max_stacks: 5}
     511430:   # Minor Fling: boss HP below 80% for most of the fight (GUESS: 70%)
       overrides:
         - {index: 0, hit_tags: [], event: unknown, uptime: 0.7, duration: inf, max_stacks: 1}

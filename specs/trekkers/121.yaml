@@ -28,7 +28,7 @@ talents:   # key talents, unlocked by dupes (specs/README.md)
       - {attribute: 12196411, event: always}
   1210580:   # Thrifty Homemaking (T5): an Ignis Trekker's crit -> target's Ignis DMG Taken, stacking
     buffs:
-      - {effect: 12196511, event: "damage:element2", every: 2, target: enemy,   # GUESS: every 2nd hit crits
+      - {effect: 12196511, event: "crit:element2", target: enemy,
          duration: {ref: "BuffValue,NoLevel,12196511,Time,10K"}, max_stacks: {ref: "BuffValue,NoLevel,12196511,LaminatedNum,Fixed"}}
 
 main:
@@ -210,8 +210,7 @@ support:
   potentials:
     512121:   # Wheelspin Unending (pink): enhanced wheels (hits above); a crit wheel / Hexblade -> Whirlblade, 1 per 0.75 s
       procs:
-        - {event: "hit:self:spark|hit:self:hexblade", when: "while:status:sanctuary", hit: 0, every: 2, icd: 0.75, tags: [wb_gain]}   # GUESS: every 2nd hit crits
-      note: "Whirlblade on crits: modelled as every 2nd Spark Wheel / Hexblade hit (GUESS ~50% crit)."
+        - {event: "crit:self:spark|crit:self:hexblade", when: "while:status:sanctuary", hit: 0, icd: 0.75, tags: [wb_gain]}
 
     512122:   # Whirling Surge (pink): Whirlblade every second during Sanctuary; each gain fires a Hexblade from the main
       add_hits:
@@ -272,7 +271,7 @@ support:
 
     512130:   # Frontline Rally: on the field, the main's Auto crits -> Kaede's Auto DMG; her Auto DMG -> enemy Ignis DMG Taken
       overrides:
-        - {index: 0, event: "hit:main:auto_dmg&while:on_field:self", every: 2}   # GUESS: every 2nd hit crits
+        - {index: 0, event: "crit:main:auto_dmg&while:on_field:self"}
         - {index: 1, event: "hit:self:auto_dmg&while:on_field:self", target: enemy}
 
     512131:   # Sisterly Encouragement: only Ignis / Petal Bloom: squad Crit DMG; Versatile and Support Crit Rate

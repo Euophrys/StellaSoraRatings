@@ -112,9 +112,9 @@ main:
     513411:   # Swirling Counterattack
       overrides:
         - {index: 0, event: "while:squad:2:3", duration: inf}
-    513412:   # Bold Challenge: crits as every 2nd hit (GUESS: 50% Crit Rate)
+    513412:   # Bold Challenge: on a crit
       overrides:
-        - {index: 0, event: "damage:self", every: 2}
+        - {index: 0, event: "crit:self"}
     513413:   # Finishing Blow: boss below 70% HP (GUESS: 70% of the fight)
       overrides:
         - {index: 0, hit_tags: [], event: unknown, uptime: 0.7, duration: inf, max_stacks: 1}

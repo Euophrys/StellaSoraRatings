@@ -125,8 +125,8 @@ main:
 
     510305:   # Greed Gunfire: N Crit Hits -> full reload + Auto DMG, ICD
       overrides:
-        - {index: 0, event: "hit:self:auto", icd: {ref: "ScriptParameterValue,NoLevel,10350511,CommonData,10K"}, hit_tags: [auto]}
-      note: "Fires on the first auto after its ICD (the crit count is reached within ~2 s). The free reload is not modelled."
+        - {index: 0, event: "crit:self", every: {param: Param4}, icd: {param: Param3}, hit_tags: [auto]}
+      note: "Every Nth crit, if its ICD is over (crits during the ICD still count towards the next N, GUESS). The free reload is not modelled."
 
     510306:   # Ardent Trigger: each Auto DMG hit stacks Auto DMG; resets on reload
       overrides:
@@ -171,8 +171,8 @@ main:
 
     510313:   # Keen Accent: Crit Hit on a Sacred Flame target -> ATK, stacking
       overrides:
-        - {index: 0, event: "hit:self:any"}
-      note: "Assumes the target has Sacred Flame and Amber crits often enough to keep stacks up."
+        - {index: 0, event: "crit:self"}
+      note: "Assumes the target always has Sacred Flame."
 
     510341:   # Bursting Spark: ult -> ATK
       overrides:
