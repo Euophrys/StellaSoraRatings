@@ -64,7 +64,7 @@ A hit with `hit: 0` is a **marker**: it deals no damage and only emits `marker:<
 
 Cooldown and ult energy cost come from `Skill.json`. **Stored uses:** a skill whose row has `SectionAmount` > 1 (Chitose's Torrent Flash: 2) stores that many uses; a cast spends one and the cooldown recharges them one at a time, keeping its progress across casts (user, in game: at 2.5 uses, a cast leaves 1.5). Stored uses are cast at least `UseInterval` apart (data). An action can set `charges: N` / `use_interval: <s>` to override. `cd_start: <s>`: the action's cooldown starts that many seconds after its cast (Noya's skill: 2.0 s, user-timed); stored uses ignore it, as their one timer keeps running. Energy gained per hit is `HitDamage.EnergyCharge`, capped per cast by `Skill.GetEnergyLimit`.
 
-**Per-cast locks:** `locks: [0.7, 0.7, 1.5]` on an action sets the lock of each cast in turn, cycling (cast c uses `locks[(c - 1) % n]`), for a skill whose every Nth cast is a longer form (Kaede's Crimson Slam: Blazing). Pair it with hits' `cycle: [n, i]`. `while:in_action` uses the lock of the last cast.
+**Per-cast locks:** `locks: [0.7, 0.7, 1.5]` on an action sets the lock of each cast in turn, cycling (cast c uses `locks[(c - 1) % n]`), for a skill whose every Nth cast is a longer form. Pair it with hits' `cycle: [n, i]`. `while:in_action` uses the lock of the last cast.
 
 **Alternate auto strings:** an action named `auto_<name>` with `when: "while:..."` and its own `duration` and `hits` is a second auto string. Each time a string starts (after the previous one, or after a cast), the first `auto_*` whose condition holds plays instead of `auto`. A potential adds one with `add_actions` (Kaede's Blazing Variant: strike 1 then Blazing Cleave while Searing Flame is up). Its hits are auto hits like the main string's.
 
@@ -191,6 +191,7 @@ potentials:
 | `cd_reduce` | `{action: skill, seconds: <value>, times: <value>}`: each cast refunds `seconds × times` of its own cooldown |
 | `minion_rules` | `{pool: {key: value}}`: changes a minion pool (see Minion pools) |
 | `on_field` | `{action: seconds}`: the support stays on the battlefield this long per cast instead of the kit's value |
+| `set_action` | `{action: {lock: <s>, cd_start: <s>}}`: changes those fields of an existing action (Chaton's Bouncing Bomb pinks hold her skill: a longer lock, a later cooldown start). Only `lock` and `cd_start` |
 | `status_max` | `{status: value}`: raises the max stacks of the kit's named buffs ("increases max Whirlblade stacks to 16": `{whirlblade: {param: Param1}}`) |
 | `procs` | `[{event: "hit:main:skill_dmg", hit: <id>, icd: <value>, every: <value>, tags: [...]}]` extra hits fired by events; `every: N` fires on every Nth matching event. Proc hits take all `HitSpec` fields (`count`, `offset`, `triggers_mark`, `requires`, ...) and emit their own tag events. `resets: [skill]` makes those actions ready when the proc fires ("a Crit Hit resets the Main Skill's Cooldown": `{event: "crit:self:ray", hit: 0, icd: ..., resets: [skill]}`; not with `chance`) |
 | `excludes` | `[<potential id>, ...]`: the whole potential does nothing if any of these is in the build (e.g. a line that only works on something another potential removes). It still counts as owned for hits' `requires` / `excludes` |

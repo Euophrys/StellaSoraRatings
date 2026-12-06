@@ -1,0 +1,62 @@
+# Fixture (2026-12-06): Chaton (main, tapped skill) + Kaede + Flora, all Ignis. Frozen for tests; not a rated team.
+assumptions:
+  disc_stats_target: team
+  unknown_trigger_uptime: 1
+budget:
+- 40
+- 25
+- 25
+budget_total: 70
+discs:
+  main:
+  - copies: 6
+    name: A Gift for the Journey
+  - copies: 1
+    name: Meowing Cat God
+  - copies: 1
+    name: Mystic Brushstrokes
+  support:
+  - filler
+  - filler
+  - filler
+enemy:
+  broken: 1
+  defense: 500
+  res: 250
+fight_length: 120
+mark_icd: 1
+members:
+- emblems: []
+  pinks:
+  - Meowth's Curse
+  - Reincarnation of Darkness
+  role: main
+  skill_levels:
+    auto: 10
+    skill: 10
+    ult: 10
+  trekker: Chaton
+- pinks:
+  - Whirling Surge
+  - Wheelspin Unending
+  role: support
+  skill_levels:
+    skill: 10
+    ult: 10
+  trekker: Kaede
+- emblems: []
+  pinks:
+  - Ashes of the Past
+  - Ember of Tomorrow
+  role: support
+  skill_levels:
+    skill: 10
+    ult: 10
+  trekker: Flora
+name: chaton_kaede_flora
+reference:
+  level: 6
+  main_picks: 2
+  steps: 2
+  support_picks: 1
+tick: 0.05

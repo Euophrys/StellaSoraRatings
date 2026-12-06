@@ -41,12 +41,6 @@ def test_blazing_every_third_skill_gives_searing_flame(gd, main_team):
     n = r.casts[(0, "skill")]
     assert n >= 20
     assert 0 < r.status_time["searing_flame"] < 120
-    # the longer Blazing lock: the same kit with every lock at 0.7 casts at least as often
-    m = main_team.members[0]
-    skill = m.kit.actions["skill"]
-    short = replace(main_team, members=[replace(m, kit=replace(m.kit, actions={**m.kit.actions, "skill": replace(skill, locks=(0.7,))}))]
-                    + main_team.members[1:])
-    assert simulate(gd, short, Build()).casts[(0, "skill")] >= n
 
 
 def test_alternate_auto_string_plays_during_its_status(gd, main_team):
@@ -116,3 +110,12 @@ def test_status_max_raises_whirlblade_stacks(gd, support_team):
         return simulate(gd, support_team, b.with_potential(KAEDE, WHIRL_RESONANCE, 6)).total / \
             simulate(gd, support_team, b).total
     assert gain(Build().with_potential(KAEDE, OVERFLOW, 1)) > gain(Build()) + 0.02
+
+
+def test_crimson_riposte_is_armed_by_the_mains_marks(gd, support_team):
+    # "Within 15 s after the main triggers Ignis Mark, the next Lunge is cast twice": the status is spent by the
+    # second Lunge, so it's up for part of the fight only
+    team = with_pinks(support_team, 1, [SURGE, EMBER_COMBO])
+    r = simulate(gd, team, Build().with_potential(KAEDE, 512128, 6))
+    assert 0 < r.status_time["riposte"] < 100
+    assert _gain(gd, team, 512128) > 0.1

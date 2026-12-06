@@ -467,7 +467,8 @@ def _setup_member(gd: GameData, team: TeamConfig, build: Build, i: int, emblems:
 
 
 def _member_actions(kit, resolved: list[ResolvedPotential], keep) -> dict[str, ActionSpec]:
-    """The kit's actions with the potentials' added actions and added / replaced hits, gated hits dropped."""
+    """The kit's actions with the potentials' added actions, added / replaced hits and `set_action` fields, gated hits
+    dropped."""
     actions: dict[str, ActionSpec] = {}
     for name, a in kit.actions.items():
         actions[name] = replace(a, hits=list(a.hits))
@@ -482,6 +483,10 @@ def _member_actions(kit, resolved: list[ResolvedPotential], keep) -> dict[str, A
         for name, hs in rp.add_hits.items():
             if name in actions:
                 actions[name].hits += list(hs)
+    for rp in resolved:
+        for name, fields in rp.set_action.items():
+            if name in actions:
+                actions[name] = replace(actions[name], **fields)
     for a in actions.values():
         a.hits = [h for h in a.hits if keep(h)]
     return actions

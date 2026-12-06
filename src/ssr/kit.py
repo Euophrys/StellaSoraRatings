@@ -127,6 +127,7 @@ class PotentialSpec:
     excludes: tuple[int, ...] = ()   # the whole potential does nothing if any of these is in the build
     on_field: dict[str, float] = field(default_factory=dict)   # support: {action: seconds} on the battlefield instead
     status_max: dict[str, object] = field(default_factory=dict)   # {status name: max stacks} for the kit's named buffs
+    set_action: dict[str, dict[str, float]] = field(default_factory=dict)   # {action: {lock|cd_start: s}} patched in
     note: str = ""
 
 
@@ -204,6 +205,7 @@ class ResolvedPotential:
     excludes: tuple[int, ...] = ()   # does nothing if any of these potentials is in the build
     on_field: dict[str, float] = field(default_factory=dict)
     status_max: dict[str, int] = field(default_factory=dict)
+    set_action: dict[str, dict[str, float]] = field(default_factory=dict)
 
 
 def _ids(d: dict, key: str) -> tuple[int, ...]:
@@ -254,6 +256,18 @@ def _action(name: str, d: dict, skill_id: int | None) -> ActionSpec:
     )
 
 
+SETTABLE_ACTION_FIELDS = ("lock", "cd_start")
+
+
+def _set_action(d: dict) -> dict[str, dict[str, float]]:
+    """A potential's `set_action`: fields of an existing action it changes (a held skill's longer lock)."""
+    for name, fields in d.items():
+        bad = set(fields) - set(SETTABLE_ACTION_FIELDS)
+        if bad:
+            raise ValueError(f"set_action.{name}: only {', '.join(SETTABLE_ACTION_FIELDS)} can be set, not {sorted(bad)}")
+    return {name: {k: float(v) for k, v in fields.items()} for name, fields in d.items()}
+
+
 def _potential(d: dict) -> PotentialSpec:
     d = d or {}
     return PotentialSpec(
@@ -276,6 +290,7 @@ def _potential(d: dict) -> PotentialSpec:
         excludes=_ids(d, "excludes"),
         on_field={k: float(v) for k, v in (d.get("on_field") or {}).items()},
         status_max=dict(d.get("status_max") or {}),
+        set_action=_set_action(d.get("set_action") or {}),
         note=d.get("note", ""),
     )
 
@@ -474,6 +489,7 @@ def resolve_potential(gd: GameData, kit: Kit, potential_id: int, level: int) -> 
         minion_rules=minion_rules, cd_when=spec.cd_when, ult_cost_scale=spec.ult_cost_scale,
         excludes=spec.excludes, on_field=spec.on_field,
         status_max={k: int(value(gd, v, level, pot)) for k, v in spec.status_max.items()},
+        set_action=spec.set_action,
     )
 
 
