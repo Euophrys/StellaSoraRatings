@@ -10,8 +10,8 @@ members:
 - trekker: Amber
   role: main
   pinks:
+  - Dominant Firepower
   - Bullet Storm
-  - Precise Temperature Control
   skill_levels:
     auto: 10
     skill: 10
@@ -66,7 +66,37 @@ members:
   skill_levels:
     skill: 10
     ult: 10
-  emblems: []
+  emblems:
+  - slot: 1
+    lines:
+    - line: ATK
+      tier: green
+    - line: Ignis PEN
+      tier: purple
+    - line: Auto Attack DMG
+      tier: purple
+    - line: Auto Attack Crit Rate
+      tier: yellow
+  - slot: 2
+    lines:
+    - line: Support Skill Level Up
+      tier: '+3'
+    - line: Charge Efficiency (Main)
+      tier: purple
+    - line: Auto Attack DMG
+      tier: yellow
+    - line: Ignis PEN
+      tier: purple
+  - slot: 3
+    lines:
+    - line: Ignis DMG
+      tier: yellow
+    - line: Auto Attack DMG
+      tier: purple
+    - line: Frontline Rally
+      tier: '+3'
+    - line: Skill DMG
+      tier: green
   targets:
     Crimson Riposte: 6
     Radiant Burst: 6
